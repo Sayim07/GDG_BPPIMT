@@ -18,6 +18,7 @@ import {
   PencilLine,
   SearchX,
   Info,
+  Clock,
 } from "lucide-react";
 
 interface CertificateData {
@@ -41,6 +42,8 @@ export function CertificateClient() {
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [errorCode, setErrorCode] = useState<string | null>(null);
+  const [verifiedName, setVerifiedName] = useState<string | null>(null);
+  const [verifiedMsg, setVerifiedMsg] = useState<string | null>(null);
   const [certificate, setCertificate] = useState<CertificateData | null>(null);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -305,14 +308,26 @@ export function CertificateClient() {
 
       if (res.ok && data.success && data.certificate) {
         setCertificate(data.certificate);
+        setVerifiedName(null);
+        setVerifiedMsg(null);
+      } else if (data.code === "TEMPLATE_PENDING") {
+        setCertificate(null);
+        setErrorMsg(null);
+        setErrorCode(null);
+        setVerifiedName(data.attendeeName || trimmed);
+        setVerifiedMsg(data.message);
       } else {
         setCertificate(null);
+        setVerifiedName(null);
+        setVerifiedMsg(null);
         setErrorMsg(data.message || "No verified attendee record found.");
         setErrorCode(data.code || "NOT_FOUND");
       }
     } catch (err) {
       console.error("Verification error:", err);
       setCertificate(null);
+      setVerifiedName(null);
+      setVerifiedMsg(null);
       setErrorMsg("Unable to connect to verification service. Please try again.");
       setErrorCode("NETWORK_ERROR");
     } finally {
@@ -345,6 +360,8 @@ export function CertificateClient() {
 
   const handleReset = () => {
     setCertificate(null);
+    setVerifiedName(null);
+    setVerifiedMsg(null);
     setErrorMsg(null);
     setErrorCode(null);
     setLastSearched("");
@@ -356,13 +373,25 @@ export function CertificateClient() {
       {/* Header Banner */}
       <header className="space-y-3 text-center sm:text-left no-print">
         <h1 className="font-heading text-3xl sm:text-5xl font-black text-black dark:text-white tracking-tight leading-tight">
-          Download Your Event Certificate
+          Event Certificate Status
         </h1>
         <p className="text-sm sm:text-base text-zinc-700 dark:text-zinc-300 max-w-2xl font-medium">
-          Enter your registered email address or your full name as submitted during attendance check-in.
-          Once verified, your official certificate will be generated instantly.
+          Enter your registered email address or your full name as submitted during attendance check-in to confirm your attendance status.
         </p>
       </header>
+
+      {/* Notice: Template under preparation */}
+      <div className="p-4 sm:p-5 rounded-2xl border-2 border-amber-400 bg-amber-50 dark:bg-amber-950/40 text-amber-950 dark:text-amber-100 shadow-[3px_3px_0px_0px_#D97706] flex items-start gap-3.5 no-print">
+        <Clock className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5 animate-pulse" />
+        <div className="space-y-1 text-xs sm:text-sm">
+          <p className="font-bold uppercase font-mono">
+            Certificate Generation Temporarily Paused
+          </p>
+          <p className="leading-relaxed text-zinc-700 dark:text-zinc-300">
+            Attendance records have been verified. The official certificate template is currently being finalized with the GDG design team. Certificate generation and downloads will be enabled here as soon as the official template is released.
+          </p>
+        </div>
+      </div>
 
       {/* Search & Verification Input Card (Shown when not yet verified) */}
       {!certificate && (
@@ -406,12 +435,46 @@ export function CertificateClient() {
                 ) : (
                   <>
                     <Search className="w-4 h-4" />
-                    <span>Verify & Generate</span>
+                    <span>Check Attendance</span>
                   </>
                 )}
               </button>
             </div>
           </form>
+
+          {/* Attendance Verified Notice */}
+          <AnimatePresence>
+            {verifiedName && verifiedMsg && (
+              <motion.div
+                key="certificate-verified-box"
+                initial={{ opacity: 0, scale: 0.98, y: 12 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.98, y: -8 }}
+                transition={{ duration: 0.3, ease: "easeOut" }}
+                className="p-6 sm:p-7 rounded-2xl border-2 border-[#34A853] bg-[#E6F4EA] dark:bg-[#122416] text-[#137333] dark:text-green-200 shadow-[4px_4px_0px_0px_#34A853] space-y-4"
+              >
+                <div className="flex items-center gap-2 pb-2 border-b border-[#34A853]/20">
+                  <CheckCircle2 className="w-5 h-5 text-[#34A853]" />
+                  <span className="font-mono font-bold text-xs uppercase tracking-wider">
+                    ATTENDANCE CONFIRMED &bull; {verifiedName}
+                  </span>
+                </div>
+                <p className="text-xs sm:text-sm leading-relaxed text-zinc-800 dark:text-zinc-200">
+                  {verifiedMsg}
+                </p>
+                <div className="pt-1 flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleReset}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-black dark:border-white/40 bg-white dark:bg-zinc-800 text-black dark:text-white font-mono text-xs font-bold shadow-xs hover:bg-zinc-100 dark:hover:bg-zinc-700 transition-all cursor-pointer"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    <span>Check Another Name</span>
+                  </button>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
 
           {/* Friendly Animated Error Message Box */}
           <AnimatePresence>

@@ -24,6 +24,9 @@ function normalizeText(str: string): string {
     .replace(/\s+/g, " ");
 }
 
+// TOGGLE: Set to true only after the official certificate template is provided
+export const CERTIFICATE_GENERATION_LIVE = false;
+
 export async function POST(request: Request) {
   try {
     const body = await request.json();
@@ -110,6 +113,17 @@ export async function POST(request: Request) {
         },
         { status: 403 }
       );
+    }
+
+    // When certificate generation is temporarily on hold pending official template
+    if (!CERTIFICATE_GENERATION_LIVE) {
+      return NextResponse.json({
+        success: false,
+        code: "TEMPLATE_PENDING",
+        verified: true,
+        attendeeName: match.name,
+        message: `Attendance confirmed for ${match.name}! Your record is verified in the official event roster. The official certificate template is currently being finalized with the design team. Certificate downloads will be enabled here as soon as the official template is released.`,
+      });
     }
 
     // Successful match

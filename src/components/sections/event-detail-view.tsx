@@ -98,7 +98,7 @@ export function EventDetailView({ event }: EventDetailViewProps) {
               />
               <span>{isRsvpClosed ? "RSVP Closed" : isPast ? "Concluded Event" : "Upcoming Event"}</span>
             </span>
-            {hasCertificate && (
+            {hasCertificate ? (
               <Link
                 href={`/certificate?eventId=${event.id}`}
                 className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-mono font-black uppercase bg-[#34A853] text-white border-2 border-black shadow-[2.5px_2.5px_0px_0px_#000] hover:bg-[#2d9249] transition-colors"
@@ -106,7 +106,12 @@ export function EventDetailView({ event }: EventDetailViewProps) {
                 <Award className="w-3.5 h-3.5 text-yellow-300" />
                 <span>Certificates Open</span>
               </Link>
-            )}
+            ) : isPast || isRsvpClosed ? (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-mono font-black uppercase bg-amber-200 dark:bg-amber-900/60 text-amber-900 dark:text-amber-200 border-2 border-black shadow-[2.5px_2.5px_0px_0px_#000]">
+                <Clock className="w-3.5 h-3.5 text-amber-700 dark:text-amber-300" />
+                <span>Certificates Coming Soon</span>
+              </span>
+            ) : null}
             {event.registrationType && (
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-mono font-bold uppercase bg-[#E8F0FE] dark:bg-blue-950 text-[#1967D2] dark:text-blue-300 border-2 border-black shadow-[2.5px_2.5px_0px_0px_#000]">
                 {event.registrationType}
@@ -401,14 +406,21 @@ export function EventDetailView({ event }: EventDetailViewProps) {
                     <span>RSVP Closed</span>
                   </div>
 
-                  {/* Get Your Certificate Button right beside it */}
-                  <Link
-                    href={`/certificate?eventId=${event.id}`}
-                    className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl border-[2.5px] border-black bg-[#34A853] hover:bg-[#2d9249] text-white font-mono font-black text-xs sm:text-sm uppercase tracking-wider shadow-[4px_4px_0px_0px_#000] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[2px_2px_0px_0px_#000] active:translate-x-[4px] active:translate-y-[4px] active:shadow-none transition-all cursor-pointer"
-                  >
-                    <Award className="w-4 h-4 text-yellow-300 animate-pulse" />
-                    <span>Get Your Certificate</span>
-                  </Link>
+                  {/* Certificate Status Button */}
+                  {hasCertificate ? (
+                    <Link
+                      href={`/certificate?eventId=${event.id}`}
+                      className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl border-[2.5px] border-black bg-[#34A853] hover:bg-[#2d9249] text-white font-mono font-black text-xs sm:text-sm uppercase tracking-wider shadow-[4px_4px_0px_0px_#000] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[2px_2px_0px_0px_#000] active:translate-x-[4px] active:translate-y-[4px] active:shadow-none transition-all cursor-pointer"
+                    >
+                      <Award className="w-4 h-4 text-yellow-300 animate-pulse" />
+                      <span>Get Your Certificate</span>
+                    </Link>
+                  ) : (
+                    <div className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl border-[2.5px] border-black bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 font-mono font-black text-xs sm:text-sm uppercase tracking-wider shadow-[3px_3px_0px_0px_#000] select-none">
+                      <Clock className="w-4 h-4 text-amber-600 animate-pulse" />
+                      <span>Certificates Coming Soon</span>
+                    </div>
+                  )}
                 </>
               ) : (
                 <Link
