@@ -3,7 +3,6 @@ import { Pillars } from "@/components/sections/pillars";
 import { Tracks } from "@/components/sections/tracks";
 import { Events } from "@/components/sections/events";
 import { Team } from "@/components/sections/team";
-import { FAQ } from "@/components/sections/faq";
 import { ScrollStack, ScrollStackItem } from "@/components/ui/scroll-stack";
 import { CardsGlassBackground } from "@/components/ui/cards-glass-background";
 
@@ -49,10 +48,6 @@ export default function Home() {
 
             <ScrollStackItem key="team" id="team">
               <Team isCard />
-            </ScrollStackItem>
-
-            <ScrollStackItem key="faq" id="faq">
-              <FAQ isCard />
             </ScrollStackItem>
           </ScrollStack>
         </div>

@@ -25,7 +25,7 @@ export function Footer() {
       wordmark=""
       label="GDG on Campus BPPIMT"
       meta="B.P. Poddar Institute of Management and Technology • Kolkata"
-      showCampus={true}
+      showCampus={false}
     />
   );
 }

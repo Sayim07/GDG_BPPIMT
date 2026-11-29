@@ -82,7 +82,6 @@ export function Hero() {
   const stats = (statsData as StatItem[]) || [];
   const { resolvedTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
-  const tramRef = useRef<HTMLDivElement>(null);
 
   // Mascot Dragging & Flight Cycle State
   const heroContainerRef = useRef<HTMLDivElement>(null);
@@ -452,16 +451,6 @@ export function Hero() {
         if (scrollY > 0) {
           setScrollHintVisible(false);
         }
-
-        // Skip tram calculations when scrolled completely past hero section
-        if (scrollY > windowHeight * 1.1) return;
-
-        // Map progress across hero scroll height (0 to 1) directly via DOM transform (0 React re-renders)
-        const progress = Math.min(Math.max(scrollY / (windowHeight * 0.9), 0), 1);
-        if (tramRef.current) {
-          const tramTranslateX = -24 + progress * 130;
-          tramRef.current.style.transform = `translateX(${tramTranslateX}vw)`;
-        }
       });
     };
 
@@ -818,40 +807,14 @@ export function Hero() {
         </div>
       </section>
 
-      {/* Tram on Street / Heritage Track Layer */}
-      <div className="relative z-10 w-full select-none pointer-events-none mt-4 sm:mt-6">
-        {/* Riding Tram Track Section (Controlled by Scroll, smooth gliding without bobbing) */}
-        <div className="relative w-full overflow-hidden flex items-end">
-          <div
-            ref={tramRef}
-            className="will-change-transform flex items-end transition-transform duration-75 ease-out"
-            style={{
-              transform: 'translateX(-24vw)',
-            }}
-          >
-            <div className="relative w-[240px] sm:w-[340px] md:w-[420px]">
-              <Image
-                src="/images/tram-removebg-preview.png"
-                alt="Kolkata Heritage Tram"
-                width={500}
-                height={160}
-                style={{ width: "100%", height: "auto" }}
-                className="drop-shadow-md object-contain block"
-                priority
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* Clean Single Dividing Edge Line (The Track on top of which the tram sits) */}
+      {/* Clean Single Dividing Edge Line */}
+      <div className="relative z-10 w-full select-none pointer-events-none mt-6">
         <div className="w-full h-px bg-border-subtle dark:bg-zinc-700/60" />
 
-        {/* Scroll Hint — absolutely overlaid above the tram track, takes NO layout space.
-            Only the words float here; tram is always at the true bottom.
-            Removed from DOM entirely on first scroll. */}
+        {/* Scroll Hint */}
         {scrollHintVisible && (
           <div
-            className="absolute bottom-1 left-0 right-0 z-20 flex flex-col items-center justify-center text-text-tertiary pointer-events-none select-none"
+            className="absolute -top-7 left-0 right-0 z-20 flex flex-col items-center justify-center text-text-tertiary pointer-events-none select-none"
             aria-hidden="true"
           >
             <span className="text-[11px] font-medium tracking-widest uppercase opacity-60">

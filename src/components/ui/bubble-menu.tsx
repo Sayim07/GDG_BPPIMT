@@ -55,12 +55,20 @@ export const DEFAULT_GDG_ITEMS: MenuItem[] = [
     hoverStyles: { bgColor: '#34A853', textColor: '#ffffff' } // Google Green
   },
   {
+    label: 'FAQ',
+    href: '/faq',
+    ariaLabel: 'Frequently Asked Questions',
+    rotation: 2,
+    lineColor: '#FBBC04',
+    hoverStyles: { bgColor: '#FBBC04', textColor: '#202124' } // Google Yellow
+  },
+  {
     label: 'Social',
     href: '/social',
     ariaLabel: 'Official Social Media & Community Channels',
-    rotation: 3,
-    lineColor: '#FBBC04',
-    hoverStyles: { bgColor: '#FBBC04', textColor: '#202124' } // Google Yellow
+    rotation: -2,
+    lineColor: '#4285F4',
+    hoverStyles: { bgColor: '#4285F4', textColor: '#ffffff' } // Google Blue
   }
 ];
 

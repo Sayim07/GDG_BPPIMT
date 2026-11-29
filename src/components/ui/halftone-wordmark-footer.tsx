@@ -54,7 +54,7 @@ const DEFAULT_COLUMNS: FooterColumn[] = [
       { label: "Tracks", href: "/#tracks" },
       { label: "Events", href: "/events" },
       { label: "Team", href: "/team" },
-      { label: "FAQ", href: "/#faq" },
+      { label: "FAQ", href: "/faq" },
     ],
   },
   {
@@ -113,8 +113,6 @@ function hwfWarmth(x: number, y: number, hx: number, hy: number, span: number): 
 const HWF_CSS = `
 .hwf-root {
   position: relative; width: 100%; overflow: hidden; isolation: isolate;
-  min-height: 100dvh;
-  display: flex; flex-direction: column; justify-content: space-between;
   background: var(--hwf-bg); color: var(--hwf-ink); -webkit-font-smoothing: antialiased;
   border-top: 1px solid var(--hwf-border);
   transition: background-color 0.25s ease, color 0.25s ease;
@@ -265,7 +263,7 @@ const HWF_CSS = `
 }
 .hwf-rule {
   position: relative; z-index: 2; display: flex; justify-content: flex-end; align-items: center; gap: 16px;
-  margin: 0 clamp(20px, 4vw, 48px); padding: 14px 0 10px;
+  margin: 0 clamp(20px, 4vw, 48px); padding: 14px 0 24px;
   font-size: 11px; letter-spacing: .12em; text-transform: uppercase;
 }
 .hwf-up {
@@ -301,7 +299,7 @@ export function HalftoneWordmarkFooter({
   height = "auto",
   className = "",
   canvasOpacity = 1.0,
-  showCampus = true,
+  showCampus = false,
 }: HalftoneWordmarkFooterProps) {
   const { resolvedTheme } = useTheme();
   const [mounted, setMounted] = React.useState(false);
@@ -991,7 +989,7 @@ export function HalftoneWordmarkFooter({
       className={`hwf-root ${className}`}
       style={
         {
-          minHeight: height && height !== "auto" ? height : "100dvh",
+          minHeight: showCampus ? (height && height !== "auto" ? height : "100dvh") : undefined,
           "--hwf-bg": colors.background,
           "--hwf-top-bg": colors.topBackground,
           "--hwf-ink": colors.ink,
