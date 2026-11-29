@@ -21,6 +21,7 @@ const HalftoneWordmarkFooter = dynamic(
 
 export function Footer() {
   return (
+    <div>
     <HalftoneWordmarkFooter
       wordmark="GDG • BPPIMT, KOLKATA"
       label="GDG on Campus BPPIMT"
@@ -29,5 +30,6 @@ export function Footer() {
       radius={95}
       height="100dvh"
     />
+    </div>
   );
 }
