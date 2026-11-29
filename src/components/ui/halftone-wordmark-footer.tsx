@@ -136,15 +136,29 @@ const HWF_CSS = `
   z-index: 1;
   pointer-events: none;
   width: 100%;
+  overflow: hidden;
   display: flex;
   justify-content: center;
   align-items: flex-end;
 }
 .hwf-campus-overlay img {
-  max-height: clamp(240px, 48vh, 520px);
   width: 100%;
+  height: auto;
+  max-height: clamp(300px, 58vh, 600px);
   object-fit: contain;
   object-position: bottom center;
+  transform: scaleX(1.24);
+  transform-origin: bottom center;
+}
+@media (min-width: 1400px) {
+  .hwf-campus-overlay img {
+    transform: scaleX(1.30);
+  }
+}
+@media (min-width: 1800px) {
+  .hwf-campus-overlay img {
+    transform: scaleX(1.38);
+  }
 }
 @media (max-width: 767px) {
   .hwf-campus-overlay {
@@ -153,7 +167,8 @@ const HWF_CSS = `
     padding-bottom: 8px;
   }
   .hwf-campus-overlay img {
-    max-height: 220px;
+    max-height: 240px;
+    transform: scaleX(1.10);
   }
 }
 .hwf-top {
@@ -1030,9 +1045,9 @@ export function HalftoneWordmarkFooter({
       {showCampus && (
         <div className="hwf-campus-overlay pointer-events-none select-none" aria-hidden="true">
           {/* Soft atmospheric gradient grounding the building base and keeping lower window grids clean */}
-          <div className="absolute inset-x-0 bottom-0 h-32 sm:h-48 bg-gradient-to-t from-[var(--hwf-bg)] via-[var(--hwf-bg)]/40 to-transparent pointer-events-none" />
+          <div className="absolute inset-x-0 bottom-0 h-36 sm:h-56 bg-gradient-to-t from-[var(--hwf-bg)] via-[var(--hwf-bg)]/35 to-transparent pointer-events-none" />
 
-          <div className="relative mx-auto w-full max-w-[1440px] px-3 sm:px-6">
+          <div className="relative mx-auto w-full px-0">
             <img
               src="/images/bppimt-campus.png"
               alt="B.P. Poddar Institute of Management and Technology Campus Architecture"
