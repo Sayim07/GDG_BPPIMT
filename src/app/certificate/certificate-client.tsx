@@ -436,6 +436,10 @@ export function CertificateClient() {
                         ? "Attendance Not Marked"
                         : errorCode === "EMPTY_INPUT"
                         ? "Input Required"
+                        : errorCode === "RATE_LIMITED"
+                        ? "Too Many Requests"
+                        : errorCode === "QUERY_TOO_LONG"
+                        ? "Query Too Long"
                         : "Record Not Found"}
                     </span>
                   </div>
@@ -463,6 +467,10 @@ export function CertificateClient() {
                         ? "Attendance not recorded for this event"
                         : errorCode === "EMPTY_INPUT"
                         ? "Please enter your name or email first"
+                        : errorCode === "RATE_LIMITED"
+                        ? "Rate limit reached — please slow down"
+                        : errorCode === "QUERY_TOO_LONG"
+                        ? "Search query exceeds maximum length"
                         : "We couldn't find your name on the list"}
                     </h4>
 
@@ -474,6 +482,10 @@ export function CertificateClient() {
                       ) : errorCode === "EMPTY_INPUT" ? (
                         <>
                           Please enter your registered email address or your full name before clicking verify.
+                        </>
+                      ) : errorCode === "RATE_LIMITED" ? (
+                        <>
+                          Multiple requests were sent in a short time. Please wait about 60 seconds before submitting another verification attempt.
                         </>
                       ) : (
                         <>

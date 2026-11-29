@@ -24,12 +24,104 @@ function normalizeText(str: string): string {
     .replace(/\s+/g, " ");
 }
 
+/**
+ * Mask attendee email for PII protection (Check 6.4 & 12).
+ * Prevents full email address harvesting when searching by name.
+ */
+function maskEmail(email: string): string {
+  if (!email || !email.includes("@")) return "";
+  const [local, domain] = email.split("@");
+  if (local.length <= 2) {
+    return `${local[0]}***@${domain}`;
+  }
+  return `${local.slice(0, 2)}***${local.slice(-1)}@${domain}`;
+}
+
 // TOGGLE: Set to true now that the official certificate template is provided
 export const CERTIFICATE_GENERATION_LIVE = true;
 
+// In-Memory IP Rate Limiter (Check 6.1: API abuse protection)
+// Allows up to 20 verification lookups per 60 seconds per IP
+interface RateLimitEntry {
+  count: number;
+  resetAt: number;
+}
+const rateLimitMap = new Map<string, RateLimitEntry>();
+
+function getClientIp(request: Request): string {
+  const forwarded = request.headers.get("x-forwarded-for");
+  if (forwarded) {
+    const firstIp = forwarded.split(",")[0].trim();
+    if (firstIp) return firstIp;
+  }
+  const realIp = request.headers.get("x-real-ip");
+  if (realIp) return realIp.trim();
+  return "127.0.0.1";
+}
+
+function checkRateLimit(ip: string, limit = 20, windowMs = 60_000) {
+  const now = Date.now();
+
+  // Prune expired entries to prevent memory leaks
+  if (rateLimitMap.size > 2000) {
+    for (const [key, entry] of rateLimitMap.entries()) {
+      if (entry.resetAt <= now) {
+        rateLimitMap.delete(key);
+      }
+    }
+  }
+
+  const record = rateLimitMap.get(ip);
+  if (!record || record.resetAt <= now) {
+    rateLimitMap.set(ip, { count: 1, resetAt: now + windowMs });
+    return { allowed: true, remaining: limit - 1, retryAfter: 0 };
+  }
+
+  if (record.count >= limit) {
+    const retryAfter = Math.ceil((record.resetAt - now) / 1000);
+    return { allowed: false, remaining: 0, retryAfter };
+  }
+
+  record.count += 1;
+  return { allowed: true, remaining: limit - record.count, retryAfter: 0 };
+}
+
 export async function POST(request: Request) {
+  // 1. IP Rate Limiting Check
+  const clientIp = getClientIp(request);
+  const rateLimit = checkRateLimit(clientIp);
+
+  if (!rateLimit.allowed) {
+    return NextResponse.json(
+      {
+        success: false,
+        code: "RATE_LIMITED",
+        message: "Too many verification requests from your connection. Please wait a minute before trying again.",
+      },
+      {
+        status: 429,
+        headers: {
+          "Retry-After": String(rateLimit.retryAfter),
+        },
+      }
+    );
+  }
+
   try {
-    const body = await request.json();
+    let body: any;
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json(
+        {
+          success: false,
+          code: "INVALID_JSON",
+          message: "Malformed request payload.",
+        },
+        { status: 400 }
+      );
+    }
+
     const rawQuery =
       typeof body?.query === "string"
         ? body.query.trim()
@@ -41,12 +133,35 @@ export async function POST(request: Request) {
 
     const eventId = typeof body?.eventId === "string" ? body.eventId.trim() : "";
 
+    // 2. Strict Input Validation (Check 5.1)
     if (!rawQuery) {
       return NextResponse.json(
         {
           success: false,
           code: "QUERY_REQUIRED",
           message: "Please enter your registered email address or full name.",
+        },
+        { status: 400 }
+      );
+    }
+
+    if (rawQuery.length > 100) {
+      return NextResponse.json(
+        {
+          success: false,
+          code: "QUERY_TOO_LONG",
+          message: "Search query must be under 100 characters.",
+        },
+        { status: 400 }
+      );
+    }
+
+    if (eventId.length > 64) {
+      return NextResponse.json(
+        {
+          success: false,
+          code: "INVALID_EVENT_ID",
+          message: "Invalid event identifier.",
         },
         { status: 400 }
       );
@@ -67,6 +182,9 @@ export async function POST(request: Request) {
         { status: 404 }
       );
     }
+
+    // Determine if query is an email address format
+    const isEmailQuery = normalizedQuery.includes("@");
 
     // Lookup attendee by Email OR Full Name (case-insensitive & multiple spaces tolerant)
     const match = records.find((item) => {
@@ -97,7 +215,7 @@ export async function POST(request: Request) {
         {
           success: false,
           code: "NOT_FOUND",
-          message: `No verified attendee record found for "${rawQuery}". Please make sure you are entering your exact name as given during attendance, or your registered email address.`,
+          message: `No verified attendee record found for "${rawQuery.replace(/[<>"']/g, "")}". Please make sure you are entering your exact name as given during attendance, or your registered email address.`,
         },
         { status: 404 }
       );
@@ -126,13 +244,18 @@ export async function POST(request: Request) {
       });
     }
 
+    // 3. PII Protection (Check 6.4 & 12):
+    // Only return clear email if user proved knowledge by searching with that email.
+    // Otherwise mask email to prevent student directory scraping.
+    const safeEmail = isEmailQuery ? match.email : maskEmail(match.email);
+
     // Successful match
     return NextResponse.json({
       success: true,
       certificate: {
         certId: match.id || `GDG-BPPIMT-2026-${Math.floor(1000 + Math.random() * 9000)}`,
         name: match.name,
-        email: match.email || "",
+        email: safeEmail,
         dept: match.dept || "",
         year: match.year || "",
         eventName:
@@ -155,4 +278,21 @@ export async function POST(request: Request) {
       { status: 500 }
     );
   }
+}
+
+// 4. Method Enforcement (Check 5.6): Disallow non-POST requests cleanly
+export async function GET() {
+  return NextResponse.json(
+    {
+      success: false,
+      code: "METHOD_NOT_ALLOWED",
+      message: "GET method not allowed. Please send a POST request with attendance verification credentials.",
+    },
+    {
+      status: 405,
+      headers: {
+        Allow: "POST",
+      },
+    }
+  );
 }
