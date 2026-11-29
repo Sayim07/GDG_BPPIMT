@@ -89,6 +89,7 @@ export function Hero() {
   const mascotMaleRef = useRef<HTMLDivElement>(null);
   const mascotFemaleRef = useRef<HTMLDivElement>(null);
 
+  const [scrollHintVisible, setScrollHintVisible] = useState(true);
   const [showMaleBubble, setShowMaleBubble] = useState(false);
   const [showFemaleBubble, setShowFemaleBubble] = useState(false);
   const [maleBubbleText, setMaleBubbleText] = useState("Hey Builder! Welcome to GDG 🪂");
@@ -447,6 +448,11 @@ export function Hero() {
         const scrollY = window.scrollY || window.pageYOffset;
         const windowHeight = window.innerHeight || 800;
 
+        // Hide scroll hint immediately on first scroll
+        if (scrollY > 0) {
+          setScrollHintVisible(false);
+        }
+
         // Skip tram calculations when scrolled completely past hero section
         if (scrollY > windowHeight * 1.1) return;
 
@@ -611,7 +617,7 @@ export function Hero() {
 
       {/* GDG Female Parachute Mascot (Left side, slightly higher - Drag to move) */}
       <div
-        className="absolute z-[15] left-2 sm:left-6 md:left-10 lg:left-14 xl:left-18 bottom-40 sm:bottom-auto sm:top-[22%] md:top-[24%] lg:top-[26%] pointer-events-none"
+        className="absolute z-[15] left-2 sm:left-6 md:left-10 lg:left-14 xl:left-18 bottom-44 sm:bottom-auto sm:top-[22%] md:top-[24%] lg:top-[26%] pointer-events-none"
       >
         <div
           ref={mascotFemaleRef}
@@ -640,8 +646,8 @@ export function Hero() {
             <div className="absolute left-4 sm:left-6 -bottom-1.5 w-3 h-3 bg-white dark:bg-zinc-900 border-r border-b border-red-500/30 rotate-45" />
           </div>
 
-          {/* Parachute Mascot Image */}
-          <div className="w-16 sm:w-28 md:w-36 lg:w-44 xl:w-48 sm:filter sm:drop-shadow-[0_12px_24px_rgba(0,0,0,0.18)] sm:dark:drop-shadow-[0_0_28px_rgba(234,67,53,0.38)] transition-transform duration-300 ease-out hover:scale-105 active:scale-95">
+          {/* Parachute Mascot Image — larger on mobile (w-24), desktop unchanged */}
+          <div className="w-24 sm:w-28 md:w-36 lg:w-44 xl:w-48 filter drop-shadow-[0_8px_16px_rgba(0,0,0,0.15)] sm:filter sm:drop-shadow-[0_12px_24px_rgba(0,0,0,0.18)] sm:dark:drop-shadow-[0_0_28px_rgba(234,67,53,0.38)] transition-transform duration-300 ease-out hover:scale-105 active:scale-95">
             <Image
               src="/images/gdg-parachute-female.png"
               alt="Google Developer Groups On Campus BPPIMT Female Parachute Mascot"
@@ -661,7 +667,7 @@ export function Hero() {
 
       {/* GDG Male Parachute Mascot (Right side, slightly lower - Drag to move) */}
       <div
-        className="absolute z-[15] right-2 sm:right-6 md:right-10 lg:right-14 xl:right-18 bottom-36 sm:bottom-auto sm:top-[30%] md:top-[33%] lg:top-[36%] pointer-events-none"
+        className="absolute z-[15] right-2 sm:right-6 md:right-10 lg:right-14 xl:right-18 bottom-32 sm:bottom-auto sm:top-[30%] md:top-[33%] lg:top-[36%] pointer-events-none"
       >
         <div
           ref={mascotMaleRef}
@@ -690,8 +696,8 @@ export function Hero() {
             <div className="absolute right-4 sm:right-6 -bottom-1.5 w-3 h-3 bg-white dark:bg-zinc-900 border-r border-b border-blue-500/30 rotate-45" />
           </div>
 
-          {/* Parachute Mascot Image */}
-          <div className="w-16 sm:w-28 md:w-36 lg:w-44 xl:w-48 sm:filter sm:drop-shadow-[0_12px_24px_rgba(0,0,0,0.18)] sm:dark:drop-shadow-[0_0_28px_rgba(66,133,244,0.38)] transition-transform duration-300 ease-out hover:scale-105 active:scale-95">
+          {/* Parachute Mascot Image — larger on mobile (w-24), desktop unchanged */}
+          <div className="w-24 sm:w-28 md:w-36 lg:w-44 xl:w-48 filter drop-shadow-[0_8px_16px_rgba(0,0,0,0.15)] sm:filter sm:drop-shadow-[0_12px_24px_rgba(0,0,0,0.18)] sm:dark:drop-shadow-[0_0_28px_rgba(66,133,244,0.38)] transition-transform duration-300 ease-out hover:scale-105 active:scale-95">
             <Image
               src="/images/gdg-parachute-male.png"
               alt="Google Developer Groups On Campus BPPIMT Male Parachute Mascot"
@@ -719,7 +725,7 @@ export function Hero() {
       />
 
       {/* Main Centered Hero Content */}
-      <section className="relative z-10 w-full flex-1 flex flex-col items-center justify-center -mt-5 sm:mt-0 pt-2 pb-4 sm:py-12 md:py-16 px-4 sm:px-6 lg:px-8">
+      <section className="relative z-10 w-full flex-1 flex flex-col items-center justify-center -mt-10 sm:mt-0 pt-1 pb-2 sm:py-12 md:py-16 px-4 sm:px-6 lg:px-8">
         <div className="w-full max-w-6xl mx-auto flex flex-col items-center text-center">
           {/* Headline - Unified StrokeText Animation Optimized for Mobile & Desktop */}
           {chapter.headline && (
@@ -753,11 +759,11 @@ export function Hero() {
 
           {/* Subtitle */}
           {chapter.subtitle && (
-            <div className="max-w-3xl mx-auto mt-4 sm:mt-8 text-center">
+            <div className="max-w-3xl mx-auto mt-2 sm:mt-8 text-center">
               <TextType
                 text={chapter.subtitle}
                 as="p"
-                className="text-base sm:text-lg lg:text-xl text-text-secondary leading-relaxed inline-block"
+                className="text-sm sm:text-lg lg:text-xl text-text-secondary leading-relaxed inline-block"
                 typingSpeed={26}
                 deletingSpeed={16}
                 pauseDuration={3500}
@@ -773,20 +779,23 @@ export function Hero() {
 
           {/* Action CTAs */}
           {chapter.primaryCtaText && chapter.primaryCtaUrl && (
-            <div className="flex flex-wrap items-center justify-center gap-3.5 sm:gap-5 mt-5 sm:mt-10">
+            <div className="flex items-center justify-center gap-2.5 sm:gap-5 mt-3 sm:mt-10">
+              {/* View Events — full label on all sizes, slightly wider on mobile */}
               <Link
                 href={chapter.primaryCtaUrl}
-                className="btn-sweep-blue inline-flex items-center justify-center gap-2 px-7 sm:px-8 py-3 sm:py-3.5 rounded-full text-sm font-bold shadow-sm cursor-pointer"
+                className="btn-sweep-blue inline-flex items-center justify-center gap-2 px-6 sm:px-8 py-2.5 sm:py-3.5 rounded-full text-xs sm:text-sm font-bold shadow-sm cursor-pointer whitespace-nowrap"
               >
                 <span>{chapter.primaryCtaText}</span>
-                <ArrowRight className="w-4 h-4" />
+                <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
               </Link>
+              {/* Meet the Team — icon only on mobile, full label on sm+ */}
               <Link
                 href="/team"
-                className="btn-sweep-green bg-teal-400 inline-flex items-center justify-center gap-2 px-6 sm:px-7 py-3 sm:py-3.5 rounded-full text-sm font-bold shadow-sm cursor-pointer group"
+                className="btn-sweep-green bg-teal-400 inline-flex items-center justify-center gap-2 px-3 sm:px-7 py-2.5 sm:py-3.5 rounded-full text-xs sm:text-sm font-bold shadow-sm cursor-pointer group"
+                aria-label="Meet the Team"
               >
-                <Users className="w-4 h-4" />
-                <span>Meet the Team</span>
+                <Users className="w-4 h-4 flex-shrink-0" />
+                <span className="hidden sm:inline">Meet the Team</span>
               </Link>
             </div>
           )}
@@ -834,16 +843,23 @@ export function Hero() {
           </div>
         </div>
 
-        {/* Clean Single Dividing Edge Line (The Track on top of which the tram sits, right before Scroll to explore) */}
+        {/* Clean Single Dividing Edge Line (The Track on top of which the tram sits) */}
         <div className="w-full h-px bg-border-subtle dark:bg-zinc-700/60" />
-      </div>
 
-      {/* Scroll Hint */}
-      <div className="relative z-10 w-full pb-3 pt-2 flex flex-col items-center justify-center text-text-tertiary pointer-events-none select-none">
-        <span className="text-[11px] font-medium tracking-widest uppercase opacity-60">
-          Scroll to explore
-        </span>
-        <ChevronDown className="w-4 h-4 mt-0.5 opacity-50 animate-bounce" />
+        {/* Scroll Hint — absolutely overlaid above the tram track, takes NO layout space.
+            Only the words float here; tram is always at the true bottom.
+            Removed from DOM entirely on first scroll. */}
+        {scrollHintVisible && (
+          <div
+            className="absolute bottom-1 left-0 right-0 z-20 flex flex-col items-center justify-center text-text-tertiary pointer-events-none select-none"
+            aria-hidden="true"
+          >
+            <span className="text-[11px] font-medium tracking-widest uppercase opacity-60">
+              Scroll to explore
+            </span>
+            <ChevronDown className="w-4 h-4 mt-0.5 opacity-50 animate-bounce" />
+          </div>
+        )}
       </div>
     </div>
   );
