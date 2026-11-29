@@ -636,7 +636,7 @@ export function Hero() {
           </div>
 
           {/* Parachute Mascot Image — larger on mobile (w-24), desktop unchanged */}
-          <div className="w-24 sm:w-28 md:w-36 lg:w-44 xl:w-48 filter drop-shadow-[0_8px_16px_rgba(0,0,0,0.15)] sm:filter sm:drop-shadow-[0_12px_24px_rgba(0,0,0,0.18)] sm:dark:drop-shadow-[0_0_28px_rgba(234,67,53,0.38)] transition-transform duration-300 ease-out hover:scale-105 active:scale-95">
+          <div className="w-24 sm:w-28 md:w-36 lg:w-44 xl:w-48 filter drop-shadow-[0_8px_16px_rgba(0,0,0,0.15)] sm:filter sm:drop-shadow-[0_12px_24px_rgba(0,0,0,0.22)] transition-transform duration-300 ease-out hover:scale-105 active:scale-95">
             <Image
               src="/images/gdg-parachute-female.png"
               alt="Google Developer Groups On Campus BPPIMT Female Parachute Mascot"
@@ -686,7 +686,7 @@ export function Hero() {
           </div>
 
           {/* Parachute Mascot Image — larger on mobile (w-24), desktop unchanged */}
-          <div className="w-24 sm:w-28 md:w-36 lg:w-44 xl:w-48 filter drop-shadow-[0_8px_16px_rgba(0,0,0,0.15)] sm:filter sm:drop-shadow-[0_12px_24px_rgba(0,0,0,0.18)] sm:dark:drop-shadow-[0_0_28px_rgba(66,133,244,0.38)] transition-transform duration-300 ease-out hover:scale-105 active:scale-95">
+          <div className="w-24 sm:w-28 md:w-36 lg:w-44 xl:w-48 filter drop-shadow-[0_8px_16px_rgba(0,0,0,0.15)] sm:filter sm:drop-shadow-[0_12px_24px_rgba(0,0,0,0.22)] transition-transform duration-300 ease-out hover:scale-105 active:scale-95">
             <Image
               src="/images/gdg-parachute-male.png"
               alt="Google Developer Groups On Campus BPPIMT Male Parachute Mascot"

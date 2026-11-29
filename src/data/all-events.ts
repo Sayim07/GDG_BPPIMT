@@ -63,7 +63,7 @@ export const ALL_EVENTS: DetailedEvent[] = [
     rsvpUrl: DIRECT_EVENT_RSVP_URL,
     status: "upcoming",
     rsvpClosed: true,
-    certificateAvailable: false,
+    certificateAvailable: true,
     tag: "Featured Event & Workshop",
     registrationType: "Free registration",
     bannerStyle: "featured"

@@ -24,8 +24,8 @@ function normalizeText(str: string): string {
     .replace(/\s+/g, " ");
 }
 
-// TOGGLE: Set to true only after the official certificate template is provided
-export const CERTIFICATE_GENERATION_LIVE = false;
+// TOGGLE: Set to true now that the official certificate template is provided
+export const CERTIFICATE_GENERATION_LIVE = true;
 
 export async function POST(request: Request) {
   try {

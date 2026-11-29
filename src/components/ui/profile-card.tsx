@@ -497,10 +497,10 @@ export const ProfileCard = ({
           ) : (
             /* GDG Executive Leadership Placeholder when photo is not provided */
             <div
-              className={`${PHOTO} flex flex-col items-center justify-center bg-gradient-to-br from-[#1a2333] via-[#202124] to-[#121316] w-full h-full`}
+              className={`${PHOTO} flex flex-col items-center justify-center bg-[#202124] w-full h-full`}
               style={PHOTO_STYLE}
             >
-              <div className="w-24 h-24 rounded-full border-2 border-primary/40 bg-gradient-to-br from-blue-500/20 via-red-500/10 to-emerald-500/20 flex items-center justify-center shadow-lg mb-3">
+              <div className="w-24 h-24 rounded-full border-2 border-[#4285F4] bg-[#292A2D] flex items-center justify-center mb-3">
                 <span className="font-heading text-3xl font-black text-white tracking-tight">
                   {name
                     .split(' ')
@@ -510,7 +510,7 @@ export const ProfileCard = ({
                     .toUpperCase()}
                 </span>
               </div>
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold text-primary bg-primary/10 border border-primary/30">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-[11px] font-mono font-bold text-[#8ab4f8] bg-[#4285F4]/10 border border-[#4285F4]/30">
                 <ShieldCheck className="w-3.5 h-3.5" />
                 <span>Executive Organizer</span>
               </span>

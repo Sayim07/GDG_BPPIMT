@@ -108,17 +108,17 @@ export function EventCardBanner({
         <div
           className={`relative ${
             isLarge ? "h-40 sm:h-52 md:h-60" : "h-28 sm:h-32"
-          } w-full rounded-xl sm:rounded-2xl border border-black/80 bg-gradient-to-br from-[#120c24] via-[#1f1138] to-[#0d192e] overflow-hidden flex flex-col justify-between ${
+          } w-full rounded-xl sm:rounded-2xl border border-black/80 bg-[#18191c] overflow-hidden flex flex-col justify-between ${
             isLarge ? "p-4 sm:p-6" : "p-2.5 sm:p-3"
           } shadow-xs text-white`}
         >
           <div
             className={`flex items-center justify-between ${
               isLarge ? "text-[10px] sm:text-xs" : "text-[8.5px]"
-            } font-bold uppercase tracking-widest text-purple-300/90`}
+            } font-mono font-bold uppercase tracking-wider text-zinc-400`}
           >
             <span>BPPIMT TechForum</span>
-            <span className="px-2 py-0.5 rounded-full bg-white/10 text-cyan-300">
+            <span className="px-2 py-0.5 rounded-full bg-white/10 text-zinc-200 font-mono text-[9px] sm:text-[10px]">
               {event.tag || "Competition"}
             </span>
           </div>
@@ -127,7 +127,7 @@ export function EventCardBanner({
             <p
               className={`font-heading ${
                 isLarge ? "text-lg sm:text-2xl md:text-3xl" : "text-sm sm:text-base"
-              } font-black tracking-wide uppercase bg-gradient-to-r from-cyan-300 via-fuchsia-300 to-amber-200 bg-clip-text text-transparent line-clamp-2`}
+              } font-bold tracking-tight uppercase text-white line-clamp-2`}
             >
               {event.title}
             </p>
@@ -218,7 +218,7 @@ export function EventCardBanner({
               <p
                 className={`font-heading ${
                   isLarge ? "text-xl sm:text-3xl" : "text-base"
-                } font-extrabold bg-gradient-to-r from-[#4285F4] via-[#9b72cb] to-[#d96570] bg-clip-text text-transparent`}
+                } font-bold text-[#1a73e8] dark:text-[#8ab4f8] tracking-tight`}
               >
                 GenAI Study Jams
               </p>

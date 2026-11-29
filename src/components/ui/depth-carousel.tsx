@@ -134,10 +134,10 @@ const badgeStyles = {
 };
 
 const avatarAccents = {
-  blue: 'bg-[#4285F4]/15 text-[#1a73e8] dark:text-[#8ab4f8] border-[#4285F4]/40 sm:shadow-[0_0_20px_rgba(66,133,244,0.18)]',
-  red: 'bg-[#EA4335]/15 text-[#d93025] dark:text-[#f28b82] border-[#EA4335]/40 sm:shadow-[0_0_20px_rgba(234,67,53,0.18)]',
-  yellow: 'bg-[#FBBC04]/15 text-[#e37400] dark:text-[#fdd663] border-[#FBBC04]/40 sm:shadow-[0_0_20px_rgba(251,188,4,0.18)]',
-  green: 'bg-[#34A853]/15 text-[#188038] dark:text-[#81c995] border-[#34A853]/40 sm:shadow-[0_0_20px_rgba(52,168,83,0.18)]'
+  blue: 'bg-[#4285F4]/15 text-[#1a73e8] dark:text-[#8ab4f8] border-[#4285F4]/40',
+  red: 'bg-[#EA4335]/15 text-[#d93025] dark:text-[#f28b82] border-[#EA4335]/40',
+  yellow: 'bg-[#FBBC04]/15 text-[#e37400] dark:text-[#fdd663] border-[#FBBC04]/40',
+  green: 'bg-[#34A853]/15 text-[#188038] dark:text-[#81c995] border-[#34A853]/40'
 };
 
 export const DepthCarousel = ({

@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Download,
+  FileDown,
   Printer,
   Search,
   CheckCircle2,
@@ -19,7 +20,53 @@ import {
   SearchX,
   Info,
   Clock,
+  Share2,
+  Copy,
+  Check,
+  ExternalLink,
 } from "lucide-react";
+import { exportCanvasToPdf } from "@/lib/pdf-export";
+
+const FEMALE_FIRST_NAMES = new Set([
+  "saquiya", "ritu", "shreya", "prajna", "soumily", "aisha", "prachi",
+  "chandrima", "missmi", "meholi", "moubani", "srijoni", "srijani",
+  "rupkatha", "dishu", "bristi", "srija", "surabhi", "pratyusha",
+  "kumari", "riya", "nitzana", "adrija", "megha", "barmashri",
+  "samoyita", "anushka", "abantika", "koushani", "manisha", "sayantini",
+  "sushrita", "debadrita", "neha", "sanjula", "sayantani", "parna",
+  "samriddhi", "sneha", "priya", "pooja", "tanvi", "khushi", "simran",
+  "ananya", "ishita", "tanya", "divya", "aditi", "muskan", "kavya",
+  "swati", "jyoti", "shruti", "aarohi", "disha", "palak", "tanisha"
+]);
+
+function detectGenderVibe(fullName: string): "slay" | "bulkup" {
+  const parts = fullName.trim().toLowerCase().split(/\s+/);
+  if (parts.length > 0 && FEMALE_FIRST_NAMES.has(parts[0])) return "slay";
+  for (const p of parts) {
+    if (["kumari", "priya", "muskan", "riya", "devi"].includes(p)) return "slay";
+  }
+  return "bulkup";
+}
+
+function getSlayCaption(name: string, certId: string) {
+  return `Certified and slaying as usual! 💅✨
+
+Just wrapped up the workshop with GDG on Campus BPPIMT and secured my Certificate of Participation! 👑🌸
+
+Big shoutout to the @GDG on Campus BPPIMT team for such a fun, high-energy session. We learned, we built, we slayed! 💖🚀
+
+#GDGBPPIMT #GoogleDeveloperGroups #BPPIMT #SlayMode #StudentDeveloper #TechVibes`;
+}
+
+function getBulkupCaption(name: string, certId: string) {
+  return `Weekend pe so nahi rahe the, kuch cook kiya hai! 🗿🔥
+
+Officially got my Certificate of Participation from GDG on Campus BPPIMT for the workshop! 🚀💪
+
+Big shoutout to the @GDG on Campus BPPIMT team for the crazy session. Flex toh banta hai! 💻✨
+
+#GDGBPPIMT #GoogleDeveloperGroups #BPPIMT #StudentDeveloper #TechFlex #DeveloperGrind`;
+}
 
 interface CertificateData {
   certId: string;
@@ -45,229 +92,81 @@ export function CertificateClient() {
   const [verifiedName, setVerifiedName] = useState<string | null>(null);
   const [verifiedMsg, setVerifiedMsg] = useState<string | null>(null);
   const [certificate, setCertificate] = useState<CertificateData | null>(null);
+  const [copiedCaption, setCopiedCaption] = useState(false);
+  const [vibeMode, setVibeMode] = useState<"slay" | "bulkup">("bulkup");
+  const [linkedinToast, setLinkedinToast] = useState(false);
+
+  useEffect(() => {
+    if (certificate?.name) {
+      setVibeMode(detectGenderVibe(certificate.name));
+    }
+  }, [certificate]);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
-  // Helper to render the certificate on canvas
+  // Helper to render the official certificate on canvas
   const drawCertificate = useCallback((cert: CertificateData) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    const width = 1920;
-    const height = 1200;
+    const width = 2246;
+    const height = 1588;
     canvas.width = width;
     canvas.height = height;
 
-    // 1. Solid Clean Background
-    ctx.fillStyle = "#FFFFFF";
-    ctx.fillRect(0, 0, width, height);
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.src = "/images/certificate-template.png";
 
-    // Subtle paper tint inside
-    ctx.fillStyle = "#FCFDFF";
-    ctx.fillRect(40, 40, width - 80, height - 80);
+    const render = () => {
+      ctx.clearRect(0, 0, width, height);
+      ctx.drawImage(img, 0, 0, width, height);
 
-    // 2. Outer Deep Border
-    ctx.strokeStyle = "#1A1A1A";
-    ctx.lineWidth = 14;
-    ctx.strokeRect(35, 35, width - 70, height - 70);
+      // Recipient Name (Center, bold, elegant)
+      const displayName = cert.name;
+      let fontSize = 72;
+      ctx.font = `bold ${fontSize}px "Product Sans", "Google Sans", system-ui, -apple-system, sans-serif`;
 
-    // Inner Accent Border
-    ctx.strokeStyle = "#E2E8F0";
-    ctx.lineWidth = 3;
-    ctx.strokeRect(55, 55, width - 110, height - 110);
+      // Auto-scale font size if name is long
+      while (ctx.measureText(displayName).width > 1250 && fontSize > 36) {
+        fontSize -= 2;
+        ctx.font = `bold ${fontSize}px "Product Sans", "Google Sans", system-ui, -apple-system, sans-serif`;
+      }
 
-    // 3. Top Google Brand 4-Color Accent Bar
-    const barY = 65;
-    const barHeight = 8;
-    const barWidth = (width - 150) / 4;
-    const startX = 75;
+      ctx.fillStyle = "#1E293B"; // Dark slate navy
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      // x = 1123 is center, y = 705 is the middle between "This is to certify that" bottom and the blue line at y=790
+      ctx.fillText(displayName, 1123, 705);
 
-    ctx.fillStyle = "#4285F4"; // Google Blue
-    ctx.fillRect(startX, barY, barWidth, barHeight);
-    ctx.fillStyle = "#EA4335"; // Google Red
-    ctx.fillRect(startX + barWidth, barY, barWidth, barHeight);
-    ctx.fillStyle = "#FBBC04"; // Google Yellow
-    ctx.fillRect(startX + barWidth * 2, barY, barWidth, barHeight);
-    ctx.fillStyle = "#34A853"; // Google Green
-    ctx.fillRect(startX + barWidth * 3, barY, barWidth, barHeight);
+      // Certificate ID positioned subtly under GDG ON CAMPUS · BPPIMT in bottom-left corner
+      // Faded grey color with lower opacity matching user specification
+      ctx.save();
+      ctx.font = '500 15px "Product Sans", "Google Sans", system-ui, -apple-system, sans-serif';
+      ctx.fillStyle = "rgba(148, 163, 184, 0.72)";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "top";
+      ctx.fillText(`CERTIFICATE ID: ${cert.certId}`, 137, 1478);
+      ctx.restore();
+    };
 
-    // 4. Header: GDG Logo Brackets & Organization Title
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-
-    // Symbol: < / >
-    const logoY = 165;
-    ctx.font = "900 36px 'Courier New', monospace";
-    ctx.fillStyle = "#EA4335";
-    ctx.fillText("<", width / 2 - 28, logoY);
-    ctx.fillStyle = "#4285F4";
-    ctx.fillText("/", width / 2, logoY);
-    ctx.fillStyle = "#34A853";
-    ctx.fillText(">", width / 2 + 28, logoY);
-
-    // Community Title
-    ctx.fillStyle = "#1E293B";
-    ctx.font = "bold 26px system-ui, -apple-system, sans-serif";
-    ctx.fillText("GOOGLE DEVELOPER GROUPS ON CAMPUS", width / 2, 220);
-
-    // Chapter Name
-    ctx.fillStyle = "#475569";
-    ctx.font = "600 18px system-ui, -apple-system, sans-serif";
-    ctx.fillText(
-      "B.P. PODDAR INSTITUTE OF MANAGEMENT AND TECHNOLOGY, KOLKATA",
-      width / 2,
-      255
-    );
-
-    // Decorative Separator
-    ctx.strokeStyle = "#CBD5E1";
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(width / 2 - 240, 285);
-    ctx.lineTo(width / 2 + 240, 285);
-    ctx.stroke();
-
-    // 5. Certificate Title
-    ctx.fillStyle = "#0F172A";
-    ctx.font = "900 48px system-ui, -apple-system, sans-serif";
-    ctx.fillText("CERTIFICATE OF PARTICIPATION", width / 2, 355);
-
-    // Present text
-    ctx.fillStyle = "#64748B";
-    ctx.font = "bold 17px system-ui, -apple-system, sans-serif";
-    ctx.fillText("THIS CERTIFICATE IS PROUDLY PRESENTED TO", width / 2, 425);
-
-    // 6. Recipient Name (Center, bold, elegant)
-    ctx.fillStyle = "#1967D2"; // Google Deep Blue
-    const displayName = cert.name.toUpperCase();
-    const nameFontSize = displayName.length > 25 ? 48 : displayName.length > 18 ? 56 : 64;
-    ctx.font = `900 ${nameFontSize}px system-ui, -apple-system, sans-serif`;
-    ctx.fillText(displayName, width / 2, 510);
-
-    // Name underline with center diamond
-    ctx.strokeStyle = "#4285F4";
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(width / 2 - 320, 560);
-    ctx.lineTo(width / 2 + 320, 560);
-    ctx.stroke();
-
-    // Small decorative dot in center of underline
-    ctx.fillStyle = "#EA4335";
-    ctx.beginPath();
-    ctx.arc(width / 2, 560, 6, 0, Math.PI * 2);
-    ctx.fill();
-
-    // 7. Statement / Description
-    ctx.fillStyle = "#334155";
-    ctx.font = "500 23px system-ui, -apple-system, sans-serif";
-    ctx.fillText(
-      "for active attendance and valuable participation in the technical community workshop",
-      width / 2,
-      630
-    );
-
-    // Event Name Highlighted
-    ctx.fillStyle = "#0F172A";
-    ctx.font = "bold 32px system-ui, -apple-system, sans-serif";
-    ctx.fillText(`“${cert.eventName}”`, width / 2, 690);
-
-    // Location & Date line
-    ctx.fillStyle = "#475569";
-    ctx.font = "500 21px system-ui, -apple-system, sans-serif";
-    ctx.fillText(
-      `organized by GDG on Campus BPPIMT, held on ${cert.eventDate} at the BPPIMT Campus.`,
-      width / 2,
-      745
-    );
-
-    // 8. Bottom Columns (Date, Golden Badge, Signature)
-    const bottomBaseY = 960;
-
-    // --- Left: Issue Date ---
-    ctx.textAlign = "center";
-    ctx.strokeStyle = "#94A3B8";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(220, bottomBaseY);
-    ctx.lineTo(460, bottomBaseY);
-    ctx.stroke();
-
-    ctx.fillStyle = "#0F172A";
-    ctx.font = "bold 20px system-ui, -apple-system, sans-serif";
-    ctx.fillText(cert.issuedDate, 340, bottomBaseY + 35);
-
-    ctx.fillStyle = "#64748B";
-    ctx.font = "bold 15px system-ui, -apple-system, sans-serif";
-    ctx.fillText("DATE OF ISSUANCE", 340, bottomBaseY + 65);
-
-    // --- Center: Golden Verified Badge Seal ---
-    const sealX = width / 2;
-    const sealY = bottomBaseY - 15;
-
-    // Outer star/sun seal circle
-    ctx.fillStyle = "#FEF3C7";
-    ctx.beginPath();
-    ctx.arc(sealX, sealY, 68, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.strokeStyle = "#F59E0B";
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.arc(sealX, sealY, 62, 0, Math.PI * 2);
-    ctx.stroke();
-
-    ctx.fillStyle = "#D97706";
-    ctx.font = "bold 34px system-ui, -apple-system, sans-serif";
-    ctx.fillText("★", sealX, sealY - 10);
-
-    ctx.fillStyle = "#92400E";
-    ctx.font = "bold 11px system-ui, -apple-system, sans-serif";
-    ctx.fillText("OFFICIAL", sealX, sealY + 16);
-    ctx.fillText("VERIFIED", sealX, sealY + 30);
-
-    // --- Right: Organizer Signature ---
-    ctx.strokeStyle = "#94A3B8";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(width - 460, bottomBaseY);
-    ctx.lineTo(width - 220, bottomBaseY);
-    ctx.stroke();
-
-    ctx.fillStyle = "#0F172A";
-    ctx.font = "bold 24px 'Brush Script MT', 'Segoe Script', cursive, sans-serif";
-    ctx.fillText(cert.organizerName, width - 340, bottomBaseY - 20);
-
-    ctx.fillStyle = "#0F172A";
-    ctx.font = "bold 20px system-ui, -apple-system, sans-serif";
-    ctx.fillText(cert.organizerName, width - 340, bottomBaseY + 35);
-
-    ctx.fillStyle = "#64748B";
-    ctx.font = "bold 15px system-ui, -apple-system, sans-serif";
-    ctx.fillText("GDG ON CAMPUS ORGANIZER", width - 340, bottomBaseY + 65);
-
-    // 9. Bottom Footer: Credential ID & Authenticity note
-    ctx.textAlign = "center";
-    ctx.fillStyle = "#64748B";
-    ctx.font = "bold 14px 'Courier New', monospace";
-    ctx.fillText(
-      `CREDENTIAL ID: ${cert.certId}  •  VERIFIED VIA OFFICIAL BEVY ATTENDANCE ROSTER`,
-      width / 2,
-      height - 85
-    );
-
-    // Bottom Google color line
-    const bottomBarY = height - 60;
-    ctx.fillStyle = "#4285F4";
-    ctx.fillRect(startX, bottomBarY, barWidth, 4);
-    ctx.fillStyle = "#EA4335";
-    ctx.fillRect(startX + barWidth, bottomBarY, barWidth, 4);
-    ctx.fillStyle = "#FBBC04";
-    ctx.fillRect(startX + barWidth * 2, bottomBarY, barWidth, 4);
-    ctx.fillStyle = "#34A853";
-    ctx.fillRect(startX + barWidth * 3, bottomBarY, barWidth, 4);
+    if (img.complete) {
+      if (typeof document !== "undefined" && document.fonts) {
+        document.fonts.ready.then(render);
+      } else {
+        render();
+      }
+    } else {
+      img.onload = () => {
+        if (typeof document !== "undefined" && document.fonts) {
+          document.fonts.ready.then(render);
+        } else {
+          render();
+        }
+      };
+    }
   }, []);
 
   // Redraw when certificate state updates
@@ -354,6 +253,19 @@ export function CertificateClient() {
     }
   };
 
+  const handleDownloadPdf = () => {
+    const canvas = canvasRef.current;
+    if (!canvas || !certificate) return;
+
+    try {
+      const safeName = certificate.name.replace(/[^a-zA-Z0-9]/g, "_");
+      exportCanvasToPdf(canvas, `GDG_Certificate_${safeName}_${certificate.certId}.pdf`);
+    } catch (e) {
+      console.error("Failed to export PDF:", e);
+      window.print();
+    }
+  };
+
   const handlePrint = () => {
     window.print();
   };
@@ -368,30 +280,53 @@ export function CertificateClient() {
     setQueryInput("");
   };
 
+  const handleCopyCaption = () => {
+    const caption =
+      vibeMode === "slay"
+        ? getSlayCaption(certificate?.name || "", certificate?.certId || "")
+        : getBulkupCaption(certificate?.name || "", certificate?.certId || "");
+
+    if (typeof navigator !== "undefined" && navigator.clipboard) {
+      navigator.clipboard.writeText(caption);
+    }
+    setCopiedCaption(true);
+    setTimeout(() => setCopiedCaption(false), 2500);
+  };
+
+  const handleShareLinkedIn = () => {
+    // 1. Automatically trigger certificate download directly to their Downloads folder!
+    handleDownloadPng();
+
+    // 2. Automatically copy the tailored caption to clipboard!
+    const caption =
+      vibeMode === "slay"
+        ? getSlayCaption(certificate?.name || "", certificate?.certId || "")
+        : getBulkupCaption(certificate?.name || "", certificate?.certId || "");
+
+    if (typeof navigator !== "undefined" && navigator.clipboard) {
+      navigator.clipboard.writeText(caption);
+    }
+
+    setCopiedCaption(true);
+    setLinkedinToast(true);
+    setTimeout(() => setCopiedCaption(false), 3000);
+    setTimeout(() => setLinkedinToast(false), 8000);
+
+    // 3. Directly open LinkedIn with post composer active in a new tab!
+    window.open("https://www.linkedin.com/feed/?shareActive=true", "_blank", "noopener,noreferrer");
+  };
+
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
       {/* Header Banner */}
       <header className="space-y-3 text-center sm:text-left no-print">
         <h1 className="font-heading text-3xl sm:text-5xl font-black text-black dark:text-white tracking-tight leading-tight">
-          Event Certificate Status
+          Event Certificate Hub
         </h1>
         <p className="text-sm sm:text-base text-zinc-700 dark:text-zinc-300 max-w-2xl font-medium">
-          Enter your registered email address or your full name as submitted during attendance check-in to confirm your attendance status.
+          Enter your registered email address or your full name as submitted during attendance check-in to download your official Certificate of Participation in PNG or PDF format.
         </p>
       </header>
-
-      {/* Notice: Template under preparation */}
-      <div className="p-4 sm:p-5 rounded-2xl border-2 border-amber-400 bg-amber-50 dark:bg-amber-950/40 text-amber-950 dark:text-amber-100 shadow-[3px_3px_0px_0px_#D97706] flex items-start gap-3.5 no-print">
-        <Clock className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5 animate-pulse" />
-        <div className="space-y-1 text-xs sm:text-sm">
-          <p className="font-bold uppercase font-mono">
-            Certificate Generation Temporarily Paused
-          </p>
-          <p className="leading-relaxed text-zinc-700 dark:text-zinc-300">
-            Attendance records have been verified. The official certificate template is currently being finalized with the GDG design team. Certificate generation and downloads will be enabled here as soon as the official template is released.
-          </p>
-        </div>
-      </div>
 
       {/* Search & Verification Input Card (Shown when not yet verified) */}
       {!certificate && (
@@ -466,7 +401,7 @@ export function CertificateClient() {
                   <button
                     type="button"
                     onClick={handleReset}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-black dark:border-white/40 bg-white dark:bg-zinc-800 text-black dark:text-white font-mono text-xs font-bold shadow-xs hover:bg-zinc-100 dark:hover:bg-zinc-700 transition-all cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-black dark:border-white/40 bg-white dark:bg-zinc-800 text-black dark:text-white font-mono text-xs font-bold shadow-xs hover:bg-zinc-100 dark:hover:bg-zinc-700 transition-colors cursor-pointer"
                   >
                     <RefreshCw className="w-3.5 h-3.5" />
                     <span>Check Another Name</span>
@@ -603,7 +538,7 @@ export function CertificateClient() {
                 Certificate Ready for {certificate.name}
               </h3>
               <p className="text-xs sm:text-sm text-zinc-700 dark:text-zinc-300 font-mono">
-                Credential ID: <span className="font-bold text-[#1967D2]">{certificate.certId}</span> • {certificate.eventName}
+                Certificate ID: <span className="font-bold text-[#1967D2]">{certificate.certId}</span> • {certificate.eventName}
               </p>
             </div>
 
@@ -619,11 +554,20 @@ export function CertificateClient() {
 
               <button
                 type="button"
+                onClick={handleDownloadPdf}
+                className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl border-2 border-black bg-[#EA4335] hover:bg-[#d33426] text-white font-mono font-bold text-xs uppercase tracking-wider shadow-[3px_3px_0px_0px_#000] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all cursor-pointer"
+              >
+                <FileDown className="w-4 h-4" />
+                <span>Download PDF</span>
+              </button>
+
+              <button
+                type="button"
                 onClick={handlePrint}
-                className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl border-2 border-black bg-white dark:bg-zinc-800 text-black dark:text-white font-mono font-bold text-xs uppercase tracking-wider shadow-[3px_3px_0px_0px_#000] hover:bg-zinc-100 dark:hover:bg-zinc-700 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all cursor-pointer"
+                className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl border-2 border-black bg-white dark:bg-zinc-800 text-black dark:text-white font-mono font-bold text-xs uppercase tracking-wider shadow-[3px_3px_0px_0px_#000] hover:bg-zinc-100 dark:hover:bg-zinc-700 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all cursor-pointer"
               >
                 <Printer className="w-4 h-4" />
-                <span>Print / Save PDF</span>
+                <span>Print</span>
               </button>
 
               <button
@@ -639,24 +583,173 @@ export function CertificateClient() {
 
           {/* Canvas Certificate Container */}
           <div className="certificate-print-area">
-            <div className="relative w-full rounded-2xl border-[3px] border-black dark:border-white shadow-[8px_8px_0px_0px_#000] dark:shadow-[8px_8px_0px_0px_rgba(255,255,255,0.7)] bg-white overflow-hidden">
+            <div className="relative w-full rounded-2xl border-[3px] border-black dark:border-white shadow-[8px_8px_0px_0px_#000] dark:shadow-[8px_8px_0px_0px_rgba(255,255,255,0.7)] bg-white overflow-hidden aspect-[2246/1588]">
               <canvas
                 ref={canvasRef}
-                width={1920}
-                height={1200}
+                width={2246}
+                height={1588}
                 className="w-full h-auto block select-none"
               />
             </div>
           </div>
 
-          {/* Social Share & Verification Notice */}
-          <div className="p-4 sm:p-5 rounded-xl border-2 border-dashed border-zinc-300 dark:border-zinc-700 bg-white/70 dark:bg-zinc-900/70 text-center space-y-1 text-xs text-zinc-600 dark:text-zinc-400 no-print">
-            <p className="font-bold text-black dark:text-white font-mono">
-              Share your achievement on LinkedIn & tag GDG on Campus BPPIMT!
-            </p>
-            <p>
-              Use hashtag <span className="font-semibold text-[#4285F4]">#GDGBPPIMT</span> and mention your organizers.
-            </p>
+          {/* Retro Gen-Z LinkedIn Flex Card */}
+          <div className="p-6 sm:p-8 rounded-2xl border-[3px] border-black dark:border-white/90 bg-[#FFFDF0] dark:bg-[#161a23] shadow-[7px_7px_0px_0px_#000] dark:shadow-[7px_7px_0px_0px_rgba(255,255,255,0.8)] space-y-5 no-print relative overflow-hidden">
+            {/* Top Bar: Retro Sticker Pills & Vibe Switcher */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2">
+                {vibeMode === "slay" ? (
+                  <>
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-mono font-black uppercase bg-[#FF69B4] text-white border-2 border-black shadow-[2px_2px_0px_0px_#000]">
+                      <Sparkles className="w-3.5 h-3.5 text-white" />
+                      <span>SLAY ERA ACTIVE 💅</span>
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-mono font-black uppercase bg-[#FFE600] text-black border-2 border-black shadow-[2px_2px_0px_0px_#000]">
+                      <span>SHE COOKED 👑</span>
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-mono font-black uppercase bg-[#4285F4] text-white border-2 border-black shadow-[2px_2px_0px_0px_#000]">
+                      <span>ACADEMIC WEAPON 🌸</span>
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-mono font-black uppercase bg-[#FFE600] text-black border-2 border-black shadow-[2px_2px_0px_0px_#000]">
+                      <Sparkles className="w-3.5 h-3.5 text-black" />
+                      <span>PROOF OF GAINS 💪</span>
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-mono font-black uppercase bg-[#34A853] text-white border-2 border-black shadow-[2px_2px_0px_0px_#000]">
+                      <span>CHAD ENERGY 🗿</span>
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-mono font-black uppercase bg-[#4285F4] text-white border-2 border-black shadow-[2px_2px_0px_0px_#000]">
+                      <span>DEV GAINS UNLOCKED 🦍</span>
+                    </span>
+                  </>
+                )}
+              </div>
+
+              {/* Interactive Vibe Switcher */}
+              <div className="inline-flex items-center p-1 rounded-xl bg-black/5 dark:bg-white/10 border-2 border-black/30 self-start sm:self-auto">
+                <button
+                  type="button"
+                  onClick={() => setVibeMode("bulkup")}
+                  className={`px-3 py-1 rounded-lg text-xs font-mono font-black uppercase tracking-wider transition-colors cursor-pointer ${
+                    vibeMode === "bulkup"
+                      ? "bg-[#34A853] text-white border border-black shadow-[1.5px_1.5px_0px_0px_#000]"
+                      : "text-zinc-600 dark:text-zinc-400 hover:text-black dark:hover:text-white"
+                  }`}
+                >
+                  💪 Bulkup Mode
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setVibeMode("slay")}
+                  className={`px-3 py-1 rounded-lg text-xs font-mono font-black uppercase tracking-wider transition-colors cursor-pointer ${
+                    vibeMode === "slay"
+                      ? "bg-[#FF69B4] text-white border border-black shadow-[1.5px_1.5px_0px_0px_#000]"
+                      : "text-zinc-600 dark:text-zinc-400 hover:text-black dark:hover:text-white"
+                  }`}
+                >
+                  💅 Slay Mode
+                </button>
+              </div>
+            </div>
+
+            {/* Main Punchy Retro Heading & Subtext */}
+            <div className="space-y-2">
+              <h3 className="font-heading text-2xl sm:text-3xl font-black text-black dark:text-white tracking-tight leading-tight">
+                {vibeMode === "slay"
+                  ? "LinkedIn pe flex toh banta hai, Queen! 💅✨"
+                  : "LinkedIn pe flex toh banta hai, Bhai! 🗿🔥"}
+              </h3>
+              <p className="text-sm sm:text-base text-zinc-800 dark:text-zinc-200 font-medium leading-relaxed max-w-2xl">
+                {vibeMode === "slay"
+                  ? "Itni mehnat se workshop attend karke certificate lia hai, ab ise Downloads folder me chupa ke mat rakho. LinkedIn pe dalo aur full slay karo! 💖🌸"
+                  : "Itni mehnat se workshop attend karke certificate lia hai, ab ise Downloads folder me sadne mat do. LinkedIn pe dalo warna log sochenge weekend pe bas so rahe the! 😂💪"}
+              </p>
+            </div>
+
+            {/* LinkedIn 1-Click Action Toast Banner */}
+            <AnimatePresence>
+              {linkedinToast && (
+                <motion.div
+                  initial={{ opacity: 0, y: -8, scale: 0.98 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -8, scale: 0.98 }}
+                  className="p-4 rounded-xl border-2 border-black bg-[#E6F4EA] dark:bg-[#132d18] text-[#137333] dark:text-[#81c995] font-mono text-xs sm:text-sm font-bold shadow-[3px_3px_0px_0px_#000] flex items-center gap-3"
+                >
+                  <Check className="w-5 h-5 flex-shrink-0 text-[#34A853]" />
+                  <span>
+                    🎉 Certificate downloaded &amp; Caption copied! Simply press <strong>Ctrl + V</strong> to paste and attach your certificate image on LinkedIn! 🚀
+                  </span>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            {/* Simple 2-Step LinkedIn Guide Box */}
+            <div className="p-4 sm:p-5 rounded-xl border-2 border-black bg-white dark:bg-zinc-900 shadow-[3px_3px_0px_0px_#000] space-y-2.5">
+              <p className="text-xs sm:text-sm font-bold font-mono text-black dark:text-white uppercase flex items-center gap-1.5">
+                <span>💡 HOW TO POST IN 2 EASY STEPS:</span>
+              </p>
+              <div className="text-xs sm:text-sm text-zinc-700 dark:text-zinc-300 font-medium space-y-1.5 leading-relaxed">
+                <p>
+                  1️⃣ Click <strong>&apos;Post on LinkedIn 🚀&apos;</strong> below — your certificate downloads instantly and the caption is copied to your clipboard.
+                </p>
+                <p>
+                  2️⃣ On LinkedIn, simply press <strong>Ctrl + V</strong> to paste the caption, click the Photo icon 🖼️ to attach your downloaded certificate, and share!
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-zinc-200 dark:border-zinc-700">
+                <span className="text-xs font-mono font-bold text-zinc-500 dark:text-zinc-400">
+                  {vibeMode === "slay" ? "👑 Hashtags:" : "🗿 Hashtags:"}
+                </span>
+                {[
+                  "#GDGBPPIMT",
+                  "#GoogleDeveloperGroups",
+                  "#BPPIMT",
+                  vibeMode === "slay" ? "#SlayMode" : "#TechFlex",
+                  vibeMode === "slay" ? "#WomenInTech" : "#StudentDeveloper",
+                ].map((tag) => (
+                  <span
+                    key={tag}
+                    className="inline-block px-2.5 py-0.5 rounded-lg text-xs font-mono font-black bg-[#E8F0FE] dark:bg-blue-950 text-[#1967D2] dark:text-blue-300 border border-black/30 shadow-[1px_1px_0px_0px_#000]"
+                  >
+                    {tag}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            {/* Action Buttons: 1-Click Share & Copy Caption */}
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-1">
+              <button
+                type="button"
+                onClick={handleShareLinkedIn}
+                className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl border-2 border-black bg-[#0A66C2] hover:bg-[#084e96] text-white font-mono font-black text-xs sm:text-sm uppercase tracking-wider shadow-[4px_4px_0px_0px_#000] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-[transform,box-shadow,background-color] cursor-pointer"
+              >
+                <Share2 className="w-4 h-4" />
+                <span>Post on LinkedIn 🚀</span>
+                <ExternalLink className="w-3.5 h-3.5 opacity-80" />
+              </button>
+
+              <button
+                type="button"
+                onClick={handleCopyCaption}
+                className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl border-2 border-black bg-[#FFE600] hover:bg-[#eed700] text-black font-mono font-black text-xs sm:text-sm uppercase tracking-wider shadow-[4px_4px_0px_0px_#000] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-[transform,box-shadow,background-color] cursor-pointer"
+              >
+                {copiedCaption ? (
+                  <>
+                    <Check className="w-4 h-4 text-[#34A853]" />
+                    <span className="text-[#137333]">Caption Copied! 🔥</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-4 h-4" />
+                    <span>Copy Caption Only 📋</span>
+                  </>
+                )}
+              </button>
+            </div>
           </div>
         </section>
       )}

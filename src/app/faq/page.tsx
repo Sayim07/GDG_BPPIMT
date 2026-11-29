@@ -62,15 +62,15 @@ const faqSchema = {
 
 export default function FAQPage() {
   return (
-    <div className="relative w-full min-h-screen py-8 sm:py-14 bg-[#F3EFFB] dark:bg-[#110e1a] text-slate-900 dark:text-zinc-100 transition-colors overflow-hidden">
+    <div className="relative w-full min-h-screen py-8 sm:py-14 bg-surface-page dark:bg-[#12151b] text-slate-900 dark:text-zinc-100 transition-colors overflow-hidden">
       {/* Schema.org FAQPage structured data for Google Search SEO */}
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }}
       />
 
-      {/* Dynamic Grid Background — gdg-violet: ultra-subtle, more transparent than all other variants */}
-      <GridBackground variant="gdg-violet" />
+      {/* Dynamic Grid Background — clean Google technical grid */}
+      <GridBackground variant="default" />
 
       {/* Foreground Content Layer */}
       <div className="relative z-10 w-full max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">

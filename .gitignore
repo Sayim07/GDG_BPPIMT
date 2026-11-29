@@ -31,9 +31,38 @@ Thumbs.db
 # Raw Member Photos (Local camera source files)
 Photos of members/
 
+# Raw Design Assets & Figma Sources (Website uses public/images/certificate-template.png)
+GDG Design/
+*.fig
+*.sketch
+*.psd
+*.ai
+
+# Internal Audit Checks & Checklists (Not needed for website or SEO)
+emergent-audit-checks/
+
 # Raw event spreadsheets
 *.csv
 *.xlsx
+
+# Scratch & Temporary Test Files
+scratch/
+test_*.png
+cert_*.png
+opt_*.png
+full_*.png
+
+# Editor & IDE Configs
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS generated files
+.DS_Store
+Thumbs.db
+[Dd]esktop.ini
+ehthumbs.db
 
 # Local AI agent skills (not needed in repo)
 .agents/skills/unslop/

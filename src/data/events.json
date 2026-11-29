@@ -11,6 +11,6 @@
     "seats": "RSVP Concluded",
     "rsvpUrl": "https://gdg.community.dev/e/mc349m/",
     "rsvpClosed": true,
-    "certificateAvailable": false
+    "certificateAvailable": true
   }
 ]
