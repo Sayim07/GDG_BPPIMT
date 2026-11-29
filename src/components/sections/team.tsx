@@ -82,17 +82,17 @@ export function Team() {
           >
             <DepthCarousel
               items={carouselItems}
-              cardWidth={270}
-              cardHeight={340}
-              depth={160}
-              spread={70}
+              cardWidth={320}
+              cardHeight={405}
+              depth={180}
+              spread={85}
               tilt={14}
               visibleCards={3}
               autoplay={true}
               autoplayDelay={4200}
               duration={420}
               showIndicators={false}
-              className="h-[385px] sm:h-[415px]"
+              className="h-[430px] sm:h-[470px]"
             />
           </motion.div>
 
