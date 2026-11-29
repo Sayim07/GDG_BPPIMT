@@ -2,7 +2,7 @@ import type { MetadataRoute } from "next";
 import { ALL_EVENTS } from "@/data/all-events";
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const baseUrl = "https://bppimtgdg.vercel.app";
+  const baseUrl = "https://gdgbppimt.vercel.app";
   const now = new Date();
 
   const staticRoutes: MetadataRoute.Sitemap = [

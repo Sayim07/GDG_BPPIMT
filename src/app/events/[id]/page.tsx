@@ -26,7 +26,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
   const title = `${event.title} | GDG on Campus BPPIMT`;
   const description = event.shortDescription;
-  const pageUrl = `https://bppimtgdg.vercel.app/events/${id}`;
+  const pageUrl = `https://gdgbppimt.vercel.app/events/${id}`;
 
   return {
     title,
@@ -69,25 +69,25 @@ export default async function EventDetailPage({ params }: PageProps) {
             "@type": "ListItem",
             "position": 1,
             "name": "Home",
-            "item": "https://bppimtgdg.vercel.app",
+            "item": "https://gdgbppimt.vercel.app",
           },
           {
             "@type": "ListItem",
             "position": 2,
             "name": "Events",
-            "item": "https://bppimtgdg.vercel.app/events",
+            "item": "https://gdgbppimt.vercel.app/events",
           },
           {
             "@type": "ListItem",
             "position": 3,
             "name": event.title,
-            "item": `https://bppimtgdg.vercel.app/events/${event.id}`,
+            "item": `https://gdgbppimt.vercel.app/events/${event.id}`,
           },
         ],
       },
       {
         "@type": "Event",
-        "@id": `https://bppimtgdg.vercel.app/events/${event.id}/#event`,
+        "@id": `https://gdgbppimt.vercel.app/events/${event.id}/#event`,
         "name": event.title,
         "description": event.shortDescription,
         "startDate": `${event.date}T10:00:00+05:30`,
@@ -107,14 +107,14 @@ export default async function EventDetailPage({ params }: PageProps) {
           },
         },
         "image": [
-          "https://bppimtgdg.vercel.app/images/gdg-logo-square.png"
+          "https://gdgbppimt.vercel.app/images/gdg-logo-square.png"
         ],
         "organizer": {
-          "@id": "https://bppimtgdg.vercel.app/#organization",
+          "@id": "https://gdgbppimt.vercel.app/#organization",
         },
         "offers": {
           "@type": "Offer",
-          "url": event.rsvpUrl || `https://bppimtgdg.vercel.app/events/${event.id}`,
+          "url": event.rsvpUrl || `https://gdgbppimt.vercel.app/events/${event.id}`,
           "price": "0",
           "priceCurrency": "INR",
           "availability": "https://schema.org/InStock",

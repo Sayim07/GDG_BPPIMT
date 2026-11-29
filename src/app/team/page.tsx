@@ -13,7 +13,7 @@ export const metadata: Metadata = {
     title: "Our Team | GDG on Campus BPPIMT | GDG BPPIMT",
     description:
       "Explore the official leadership and core members of Google Developer Groups on Campus BPPIMT, featuring On-Campus Organizers and Domain Teams.",
-    url: "https://bppimtgdg.vercel.app/team",
+    url: "https://gdgbppimt.vercel.app/team",
     type: "website",
     images: ["/images/gdg-logo-square.png"],
   },
@@ -29,13 +29,13 @@ const teamSchema = {
           "@type": "ListItem",
           "position": 1,
           "name": "Home",
-          "item": "https://bppimtgdg.vercel.app",
+          "item": "https://gdgbppimt.vercel.app",
         },
         {
           "@type": "ListItem",
           "position": 2,
           "name": "Our Team",
-          "item": "https://bppimtgdg.vercel.app/team",
+          "item": "https://gdgbppimt.vercel.app/team",
         },
       ],
     },
@@ -48,9 +48,9 @@ const teamSchema = {
           "name": "Protyoy Bhandary",
           "jobTitle": "GDG On Campus Organizer",
           "worksFor": {
-            "@id": "https://bppimtgdg.vercel.app/#organization",
+            "@id": "https://gdgbppimt.vercel.app/#organization",
           },
-          "image": "https://bppimtgdg.vercel.app/images/team/protyoy-bhandary.jpg",
+          "image": "https://gdgbppimt.vercel.app/images/team/protyoy-bhandary.jpg",
           "sameAs": [
             "https://www.linkedin.com/in/protyoy-bhandary/",
             "https://github.com/prox004",
@@ -61,9 +61,9 @@ const teamSchema = {
           "name": "Sagnik Maitra",
           "jobTitle": "GDG On Campus Organizer",
           "worksFor": {
-            "@id": "https://bppimtgdg.vercel.app/#organization",
+            "@id": "https://gdgbppimt.vercel.app/#organization",
           },
-          "image": "https://bppimtgdg.vercel.app/images/team/sagnik-maitra.jpg",
+          "image": "https://gdgbppimt.vercel.app/images/team/sagnik-maitra.jpg",
           "sameAs": [
             "https://linkedin.com/in/sagnikmaitra",
             "https://github.com/HeX-ecutioner",
@@ -74,9 +74,9 @@ const teamSchema = {
           "name": "Sneha Patra",
           "jobTitle": "GDG On Campus Organizer",
           "worksFor": {
-            "@id": "https://bppimtgdg.vercel.app/#organization",
+            "@id": "https://gdgbppimt.vercel.app/#organization",
           },
-          "image": "https://bppimtgdg.vercel.app/images/team/sneha-patra.jpg",
+          "image": "https://gdgbppimt.vercel.app/images/team/sneha-patra.jpg",
           "sameAs": [
             "https://www.linkedin.com/in/sneha-patra-9a1922346",
             "https://github.com/SneJ2703",

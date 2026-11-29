@@ -33,7 +33,7 @@ const productSans = localFont({
   display: "swap",
 });
 
-const SITE_URL = "https://bppimtgdg.vercel.app";
+const SITE_URL = "https://gdgbppimt.vercel.app";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -46,6 +46,8 @@ export const metadata: Metadata = {
   keywords: [
     "GDG BPPIMT",
     "gdg bppimt",
+    "gdgbppimt",
+    "GDGBPPIMT",
     "GDG On Campus BPPIMT",
     "Google Developer Groups BPPIMT",
     "BPPIMT GDG",
@@ -122,6 +124,7 @@ const organizationSchema = {
       "url": SITE_URL,
       "name": "GDG BPPIMT",
       "alternateName": [
+        "gdgbppimt",
         "GDG on Campus BPPIMT",
         "Google Developer Groups BPPIMT",
         "BPPIMT GDG",
