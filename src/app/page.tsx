@@ -45,13 +45,12 @@ export default function Home() {
             <ScrollStackItem key="events" id="events">
               <Events isCard />
             </ScrollStackItem>
-
-            <ScrollStackItem key="team" id="team">
-              <Team isCard />
-            </ScrollStackItem>
           </ScrollStack>
         </div>
       </section>
+
+      {/* Dedicated Organizers & Leads Section (after Events Hub, before Footer) */}
+      <Team />
     </main>
   );
 }

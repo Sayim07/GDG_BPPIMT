@@ -35,4 +35,7 @@ Photos of members/
 *.csv
 *.xlsx
 
+# Local AI agent skills (not needed in repo)
+.agents/skills/unslop/
+
 
