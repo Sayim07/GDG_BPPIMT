@@ -122,11 +122,11 @@ const HWF_CSS = `
   position: absolute; inset: 0; width: 100%; height: 100%; display: block; max-width: none;
   pointer-events: auto; cursor: pointer;
   z-index: 0;
-  opacity: var(--hwf-canvas-opacity, 0.28);
+  opacity: var(--hwf-canvas-opacity, 0.48);
   transition: opacity 0.35s ease;
 }
 .hwf-root:hover canvas {
-  opacity: calc(var(--hwf-canvas-opacity, 0.28) + 0.08);
+  opacity: calc(var(--hwf-canvas-opacity, 0.48) + 0.1);
 }
 .hwf-campus-overlay {
   position: absolute;
@@ -310,7 +310,7 @@ export function HalftoneWordmarkFooter({
   fontWeight = 700,
   height = "560px",
   className = "",
-  canvasOpacity = 0.28,
+  canvasOpacity = 0.48,
   showCampus = true,
 }: HalftoneWordmarkFooterProps) {
   const { resolvedTheme } = useTheme();
@@ -956,7 +956,7 @@ export function HalftoneWordmarkFooter({
           "--hwf-link": colors.link,
           "--hwf-accent": colors.accent,
           "--hwf-border": colors.border,
-          "--hwf-canvas-opacity": canvasOpacity ?? 0.28,
+          "--hwf-canvas-opacity": canvasOpacity ?? 0.48,
         } as React.CSSProperties
       }
     >

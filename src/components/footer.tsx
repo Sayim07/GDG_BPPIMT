@@ -28,7 +28,7 @@ export function Footer() {
       dotGap={6}
       radius={95}
       height="100dvh"
-      canvasOpacity={0.28}
+      canvasOpacity={0.48}
       showCampus={true}
     />
   );
