@@ -38,8 +38,11 @@ GDG Design/
 *.psd
 *.ai
 
-# Internal Audit Checks & Checklists (Not needed for website or SEO)
+# Internal Audit & Security Checklists (Not needed for website or SEO)
 emergent-audit-checks/
+security checks/
+*security checks*/
+*audit-checks*/
 
 # Raw event spreadsheets
 *.csv
