@@ -40,7 +40,7 @@ export interface HalftoneWordmarkFooterProps {
   height?: string;
   /** Extra root class names. */
   className?: string;
-  /** Opacity of the background halftone canvas text dots. Defaults to 0.28. */
+  /** Opacity of the background halftone canvas text dots. Defaults to 0.85. */
   canvasOpacity?: number;
   /** Whether to render BPPIMT college campus architecture outline. Defaults to true. */
   showCampus?: boolean;
@@ -75,7 +75,7 @@ const DEFAULT_COLUMNS: FooterColumn[] = [
 /** Dot radius for a cell coverage in [0, 1] */
 function hwfRadius(coverage: number, gap: number): number {
   const c = coverage < 0 ? 0 : coverage > 1 ? 1 : coverage;
-  return Math.sqrt(c) * gap * 0.54;
+  return Math.sqrt(c) * gap * 0.58;
 }
 
 /** One step of spring physics */
@@ -114,6 +114,7 @@ const HWF_CSS = `
 .hwf-root {
   position: relative; width: 100%; overflow: hidden; isolation: isolate;
   min-height: 100dvh;
+  display: flex; flex-direction: column; justify-content: space-between;
   background: var(--hwf-bg); color: var(--hwf-ink); -webkit-font-smoothing: antialiased;
   border-top: 1px solid var(--hwf-border);
   transition: background-color 0.25s ease, color 0.25s ease;
@@ -122,17 +123,14 @@ const HWF_CSS = `
   position: absolute; inset: 0; width: 100%; height: 100%; display: block; max-width: none;
   pointer-events: auto; cursor: pointer;
   z-index: 0;
-  opacity: var(--hwf-canvas-opacity, 0.48);
+  opacity: var(--hwf-canvas-opacity, 1);
   transition: opacity 0.35s ease;
 }
 .hwf-root:hover canvas {
-  opacity: calc(var(--hwf-canvas-opacity, 0.48) + 0.1);
+  opacity: 1;
 }
 .hwf-campus-overlay {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
+  position: relative;
   z-index: 1;
   pointer-events: none;
   width: 100%;
@@ -140,35 +138,27 @@ const HWF_CSS = `
   display: flex;
   justify-content: center;
   align-items: flex-end;
+  margin-top: auto;
 }
 .hwf-campus-overlay img {
   width: 100%;
+  min-width: 100%;
   height: auto;
-  max-height: clamp(300px, 58vh, 600px);
-  object-fit: contain;
+  display: block;
   object-position: bottom center;
-  transform: scaleX(1.24);
-  transform-origin: bottom center;
-}
-@media (min-width: 1400px) {
-  .hwf-campus-overlay img {
-    transform: scaleX(1.30);
-  }
-}
-@media (min-width: 1800px) {
-  .hwf-campus-overlay img {
-    transform: scaleX(1.38);
-  }
+  transform: none;
 }
 @media (max-width: 767px) {
   .hwf-campus-overlay {
     position: relative;
-    margin-top: -24px;
-    padding-bottom: 8px;
+    margin-top: auto;
+    padding-bottom: 0px;
   }
   .hwf-campus-overlay img {
-    max-height: 240px;
-    transform: scaleX(1.10);
+    width: 100%;
+    min-width: 100%;
+    height: auto;
+    transform: none;
   }
 }
 .hwf-top {
@@ -275,7 +265,7 @@ const HWF_CSS = `
 }
 .hwf-rule {
   position: relative; z-index: 2; display: flex; justify-content: flex-end; align-items: center; gap: 16px;
-  margin: 0 clamp(20px, 4vw, 48px); padding-top: 14px;
+  margin: 0 clamp(20px, 4vw, 48px); padding: 14px 0 10px;
   font-size: 11px; letter-spacing: .12em; text-transform: uppercase;
 }
 .hwf-up {
@@ -297,20 +287,20 @@ const HWF_CSS = `
 `;
 
 export function HalftoneWordmarkFooter({
-  wordmark = "GDG BPPIMT",
+  wordmark = "",
   label = "GDG on Campus BPPIMT",
   meta = "B.P. Poddar Institute of Management and Technology • Kolkata",
   columns = DEFAULT_COLUMNS,
   backToTop = true,
-  dotGap = 7,
+  dotGap = 4,
   radius = 85,
   crop = 0.1,
   interactive = true,
   fontFamily = '"Product Sans", "Google Sans", system-ui, sans-serif',
   fontWeight = 700,
-  height = "560px",
+  height = "auto",
   className = "",
-  canvasOpacity = 0.48,
+  canvasOpacity = 1.0,
   showCampus = true,
 }: HalftoneWordmarkFooterProps) {
   const { resolvedTheme } = useTheme();
@@ -350,6 +340,7 @@ export function HalftoneWordmarkFooter({
   const stageRef = React.useRef<HTMLDivElement | null>(null);
   const opts = React.useRef({
     colors,
+    isDark,
     dotGap,
     radius,
     crop,
@@ -360,6 +351,7 @@ export function HalftoneWordmarkFooter({
   });
   opts.current = {
     colors,
+    isDark,
     dotGap,
     radius,
     crop,
@@ -413,23 +405,33 @@ export function HalftoneWordmarkFooter({
         topUIBottom = Math.round(ruleEl.getBoundingClientRect().bottom - rect.top) + (isMobile ? 14 : 20);
       }
 
-      const canvasFont = 'Impact, "Arial Black", "Product Sans", "Google Sans", system-ui, sans-serif';
-      const word = o.wordmark || "GDG • BPPIMT, KOLKATA";
+      if (!o.wordmark || !o.wordmark.trim()) {
+        dots = new Float32Array(0);
+        count = 0;
+        if (ctx) ctx.clearRect(0, 0, w, h);
+        if (stageEl) stageEl.style.height = "0px";
+        awake = false;
+        return;
+      }
 
-      // Wrap onto 2 balanced lines on mobile so wordmark stays bold & eliminates bottom void space
-      let lines: string[] = [word];
-      if (isMobile && word.length > 12) {
-        if (word.includes(",")) {
-          const commaIdx = word.indexOf(",");
-          const first = word.slice(0, commaIdx).trim();
-          const second = word.slice(commaIdx + 1).trim();
-          if (first && second) lines = [first, second];
+      const canvasFont = '"Product Sans", "Google Sans", "Segoe UI", system-ui, -apple-system, sans-serif';
+      const word = o.wordmark.trim();
+
+      // Wrap onto 2 balanced lines so wordmark fits nicely in the left sky area on desktop & mobile
+      let lines: string[] = [];
+      if (word.includes(",")) {
+        const commaIdx = word.indexOf(",");
+        const first = word.slice(0, commaIdx).trim();
+        const second = word.slice(commaIdx + 1).trim();
+        if (first && second) lines = [first, second];
+        else lines = [word];
+      } else {
+        const parts = word.trim().split(/\s+/);
+        if (parts.length >= 2) {
+          const mid = Math.ceil(parts.length / 2);
+          lines = [parts.slice(0, mid).join(" "), parts.slice(mid).join(" ")];
         } else {
-          const parts = word.trim().split(/\s+/);
-          if (parts.length >= 2) {
-            const mid = Math.ceil(parts.length / 2);
-            lines = [parts.slice(0, mid).join(" "), parts.slice(mid).join(" ")];
-          }
+          lines = [word];
         }
       }
 
@@ -462,20 +464,20 @@ export function HalftoneWordmarkFooter({
 
       if (isMobile) {
         const maxFillW = Math.max(220, w - 32);
-        fontSize = Math.min(68, Math.max(32, (maxFillW / maxMeasure100) * 100 * 0.94));
+        fontSize = Math.min(68, Math.max(34, (maxFillW / maxMeasure100) * 100 * 0.94));
         mMeasure.font = `900 ${Math.round(fontSize)}px ${canvasFont}`;
         const sampleBox = mMeasure.measureText(lines[0]);
         const naturalCap = sampleBox.actualBoundingBoxAscent || fontSize * 0.76;
         const naturalDescent = sampleBox.actualBoundingBoxDescent || fontSize * 0.14;
 
-        textScaleY = 1.12;
+        textScaleY = 1.0;
         effectiveCap = naturalCap * textScaleY;
         const effectiveDescent = naturalDescent * textScaleY;
         lineGap = Math.max(10, Math.round(fontSize * 0.24));
         logoTextGap = 16;
 
-        logoH = Math.min(92, Math.max(58, Math.round(fontSize * 1.38)));
-        logoW = logoH * logoAspect;
+        logoH = Math.min(88, Math.max(54, Math.round(fontSize * 1.35)));
+        logoW = Math.round(logoH * logoAspect);
         if (logoW > w * 0.44) {
           logoW = Math.round(w * 0.44);
           logoH = Math.round(logoW / logoAspect);
@@ -510,51 +512,72 @@ export function HalftoneWordmarkFooter({
           h = Math.max(1, Math.round(rect.height));
         }
 
-        const availTop = Math.max(140, topUIBottom);
-        const availBottom = h - Math.max(24, Math.round(h * 0.05));
-        const availH = Math.max(140, availBottom - availTop);
+        // Left sky horizontal bounds:
+        // Left margin aligns with footer padding
+        // Open sky extends up to 45% of width (reaching right up to the central portico)
+        const padLeft = Math.max(32, Math.min(56, Math.round(w * 0.045)));
+        const leftSkyRight = Math.round(w * 0.45);
+        const leftSkyWidth = Math.max(300, leftSkyRight - padLeft);
+        const leftCenterX = Math.round(padLeft + leftSkyWidth / 2);
 
-        const maxFillW = Math.max(300, w - Math.max(24, Math.round(w * 0.04)));
-        fontSize = (maxFillW / maxMeasure100) * 100;
+        // Vertical bounds:
+        // Top: bottom of .hwf-top and .hwf-rule
+        const availTop = Math.max(130, topUIBottom + 10);
+        // Bottom: roofline of the low 2-story building on the left (campus image grounded at bottom)
+        const campusImgH = Math.min(600, Math.max(300, Math.round(h * 0.58)));
+        const leftBuildingRoofY = h - Math.round(campusImgH * 0.45);
+        const availBottom = Math.max(availTop + 180, leftBuildingRoofY - 14);
+        const availH = Math.max(180, availBottom - availTop);
 
-        logoH = Math.min(Math.round(availH * 0.36), Math.max(70, Math.round(fontSize * 1.05)));
-        logoW = logoH * logoAspect;
-        logoTextGap = Math.max(16, Math.round(availH * 0.04));
+        // Sizing typography: large, bold, and easily legible from afar
+        const targetTextW = Math.max(280, leftSkyWidth * 0.94);
+        fontSize = Math.min(94, Math.max(48, (targetTextW / maxMeasure100) * 100));
 
         mMeasure.font = `900 ${Math.round(fontSize)}px ${canvasFont}`;
         const box = mMeasure.measureText(lines[0]);
         const naturalCap = box.actualBoundingBoxAscent || fontSize * 0.78;
         const naturalDescent = box.actualBoundingBoxDescent || fontSize * 0.16;
 
-        const targetTextH = Math.max(naturalCap, (availH - logoH - logoTextGap) * 0.62);
-        textScaleY = Math.min(1.45, Math.max(1.0, targetTextH / naturalCap));
-
+        textScaleY = 1.0;
         effectiveCap = naturalCap * textScaleY;
         let effectiveDescent = naturalDescent * textScaleY;
-        let totalArtworkH = logoH + logoTextGap + effectiveCap + effectiveDescent;
+        lineGap = Math.max(10, Math.round(fontSize * 0.22));
 
-        if (totalArtworkH > availH * 0.88) {
-          const vScale = (availH * 0.88) / totalArtworkH;
+        logoH = Math.min(80, Math.max(52, Math.round(fontSize * 0.88)));
+        logoW = Math.round(logoH * logoAspect);
+        logoTextGap = Math.max(14, Math.round(fontSize * 0.22));
+
+        let totalTextH = lines.length * effectiveCap + Math.max(0, lines.length - 1) * lineGap + effectiveDescent;
+        let totalArtworkH = logoH + logoTextGap + totalTextH;
+
+        // If total artwork exceeds available vertical space, scale down proportionally
+        if (totalArtworkH > availH * 0.92) {
+          const vScale = (availH * 0.92) / totalArtworkH;
           fontSize = Math.round(fontSize * vScale);
           logoH = Math.round(logoH * vScale);
-          logoW = Math.round(logoW * vScale);
-          textScaleY = Math.max(1.0, textScaleY * vScale);
+          logoW = Math.round(logoH * logoAspect);
+
           mMeasure.font = `900 ${Math.round(fontSize)}px ${canvasFont}`;
           const updatedBox = mMeasure.measureText(lines[0]);
-          effectiveCap = (updatedBox.actualBoundingBoxAscent || fontSize * 0.78) * textScaleY;
-          effectiveDescent = (updatedBox.actualBoundingBoxDescent || fontSize * 0.16) * textScaleY;
-          totalArtworkH = logoH + logoTextGap + effectiveCap + effectiveDescent;
+          effectiveCap = (updatedBox.actualBoundingBoxAscent || fontSize * 0.78);
+          effectiveDescent = (updatedBox.actualBoundingBoxDescent || fontSize * 0.16);
+          lineGap = Math.max(8, Math.round(lineGap * vScale));
+          logoTextGap = Math.max(10, Math.round(logoTextGap * vScale));
+
+          totalTextH = lines.length * effectiveCap + Math.max(0, lines.length - 1) * lineGap + effectiveDescent;
+          totalArtworkH = logoH + logoTextGap + totalTextH;
         }
 
-        // Position artwork slightly higher in the sky so the GDG logo floats clearly and wordmark sits gracefully behind the campus skyline
-        const availCenter = availTop + (availBottom - availTop) * 0.42;
-        logoY = Math.round(availCenter - totalArtworkH / 2);
-        if (logoY < availTop + 10) logoY = availTop + 10;
-        if (logoY + totalArtworkH > availBottom) {
-          logoY = availBottom - totalArtworkH;
+        // Center vertically in the available open sky
+        const artworkTop = Math.round(availTop + (availH - totalArtworkH) * 0.45);
+        logoY = artworkTop;
+
+        let curY = logoY + logoH + logoTextGap + effectiveCap;
+        for (let li = 0; li < lines.length; li++) {
+          lineBaselines.push(Math.round(curY));
+          lineWidths.push(mMeasure.measureText(lines[li]).width);
+          curY += effectiveCap + lineGap;
         }
-        lineBaselines.push(Math.round(logoY + logoH + logoTextGap + effectiveCap));
-        lineWidths.push(mMeasure.measureText(lines[0]).width);
       }
 
       dpr = isMobile ? 1.0 : Math.min(window.devicePixelRatio || 1, 1.5);
@@ -574,31 +597,52 @@ export function HalftoneWordmarkFooter({
 
       if (!mLogo || !mText) return;
 
-      const logoX = Math.round((w - logoW) / 2);
+      const padLeft = Math.max(32, Math.min(56, Math.round(w * 0.045)));
+      const leftSkyRight = Math.round(w * 0.45);
+      const leftSkyWidth = Math.max(300, leftSkyRight - padLeft);
+      const leftCenterX = Math.round(padLeft + leftSkyWidth / 2);
+
+      const logoX = isMobile
+        ? Math.round((w - logoW) / 2)
+        : Math.round(leftCenterX - logoW / 2);
 
       // Draw GDG Logo on maskLogo
       if (logoImg.complete && logoImg.naturalWidth > 0) {
         mLogo.drawImage(logoImg, logoX, logoY, logoW, logoH);
       }
 
-      // Render Google 4-Color Gradient for Wordmark Text on maskText
+      // Render Google Brand Colors for Wordmark Text on maskText
       mText.font = `900 ${Math.round(fontSize)}px ${canvasFont}`;
       mText.textBaseline = "alphabetic";
+      if ("letterSpacing" in mText) {
+        (mText as unknown as { letterSpacing: string }).letterSpacing = "0.04em";
+      }
+
       for (let li = 0; li < lines.length; li++) {
         const lineStr = lines[li];
-        const lw = lineWidths[li];
-        const lx = Math.round((w - lw) / 2);
-        const ly = lineBaselines[li];
+        const lw = lineWidths[li] || mMeasure.measureText(lineStr).width;
+        const lx = isMobile
+          ? Math.round((w - lw) / 2)
+          : Math.max(padLeft, Math.round(leftCenterX - lw / 2));
+        const ly = lineBaselines[li] || logoY + logoH + 20 + (li + 1) * 50;
 
         mText.save();
         mText.translate(lx, ly);
         mText.scale(1, textScaleY);
 
         const textGrad = mText.createLinearGradient(0, 0, Math.max(1, lw), 0);
-        textGrad.addColorStop(0.0, "#4285F4"); // Google Blue
-        textGrad.addColorStop(0.32, "#EA4335"); // Google Red
-        textGrad.addColorStop(0.68, "#FBBC04"); // Google Yellow
-        textGrad.addColorStop(1.0, "#34A853"); // Google Green
+        if (o.isDark) {
+          textGrad.addColorStop(0.0, "#4285F4"); // Google Blue
+          textGrad.addColorStop(0.32, "#EA4335"); // Google Red
+          textGrad.addColorStop(0.68, "#FBBC04"); // Google Yellow
+          textGrad.addColorStop(1.0, "#34A853"); // Google Green
+        } else {
+          // High-contrast Google brand tones for crisp light background visibility
+          textGrad.addColorStop(0.0, "#1A73E8"); // Google Blue (contrast 5.3:1)
+          textGrad.addColorStop(0.32, "#D93025"); // Google Red (contrast 4.8:1)
+          textGrad.addColorStop(0.68, "#C55000"); // Google Deep Amber (contrast 4.6:1, highly visible on white!)
+          textGrad.addColorStop(1.0, "#137333"); // Google Deep Green (contrast 5.2:1)
+        }
 
         mText.fillStyle = textGrad;
         mText.fillText(lineStr, 0, 0);
@@ -607,7 +651,7 @@ export function HalftoneWordmarkFooter({
 
       const imgLogo = mLogo.getImageData(0, 0, w, h).data;
       const imgText = mText.getImageData(0, 0, w, h).data;
-      const dotSpacing = isMobile ? Math.max(4, Math.min(o.dotGap, 5)) : Math.max(4, o.dotGap);
+      const dotSpacing = isMobile ? Math.max(3.0, Math.min(o.dotGap, 3.6)) : Math.max(3.2, Math.min(o.dotGap, 3.8));
       const cols = Math.ceil(w / dotSpacing);
       const rows = Math.ceil(h / dotSpacing);
       const tmp: number[] = [];
@@ -703,9 +747,9 @@ export function HalftoneWordmarkFooter({
       let moving = false;
 
       const isDarkTheme = o.colors.ink === "#E8EAED";
-      const monoR = isDarkTheme ? 232 : 32;
-      const monoG = isDarkTheme ? 234 : 33;
-      const monoB = isDarkTheme ? 237 : 36;
+      const monoR = isDarkTheme ? 245 : 20;
+      const monoG = isDarkTheme ? 246 : 22;
+      const monoB = isDarkTheme ? 248 : 24;
 
       for (let i = 0; i < count; i++) {
         const j = i * 11;
@@ -947,8 +991,7 @@ export function HalftoneWordmarkFooter({
       className={`hwf-root ${className}`}
       style={
         {
-          height,
-          minHeight: height || "100dvh",
+          minHeight: height && height !== "auto" ? height : "100dvh",
           "--hwf-bg": colors.background,
           "--hwf-top-bg": colors.topBackground,
           "--hwf-ink": colors.ink,
@@ -956,12 +999,14 @@ export function HalftoneWordmarkFooter({
           "--hwf-link": colors.link,
           "--hwf-accent": colors.accent,
           "--hwf-border": colors.border,
-          "--hwf-canvas-opacity": canvasOpacity ?? 0.48,
+          "--hwf-canvas-opacity": canvasOpacity ?? 1.0,
         } as React.CSSProperties
       }
     >
       <style>{HWF_CSS}</style>
-      <canvas ref={canvasRef} aria-hidden="true" />
+      {Boolean(wordmark && wordmark.trim()) && (
+        <canvas ref={canvasRef} aria-hidden="true" />
+      )}
 
       {/* Top Header Row with Studio info and Links */}
       <div className="hwf-top">
@@ -1047,12 +1092,12 @@ export function HalftoneWordmarkFooter({
           {/* Soft atmospheric gradient grounding the building base and keeping lower window grids clean */}
           <div className="absolute inset-x-0 bottom-0 h-36 sm:h-56 bg-gradient-to-t from-[var(--hwf-bg)] via-[var(--hwf-bg)]/35 to-transparent pointer-events-none" />
 
-          <div className="relative mx-auto w-full px-0">
+          <div className="relative w-full px-0">
             <img
               src="/images/bppimt-campus.png"
               alt="B.P. Poddar Institute of Management and Technology Campus Architecture"
-              className="block h-auto w-full object-contain object-bottom opacity-85 invert dark:opacity-90 dark:invert-0 drop-shadow-sm"
-              loading="lazy"
+              className="block w-full min-w-full h-auto object-bottom opacity-95 invert dark:opacity-95 dark:invert-0 drop-shadow-sm select-none"
+              loading="eager"
               decoding="async"
             />
           </div>

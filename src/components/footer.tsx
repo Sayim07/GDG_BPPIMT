@@ -22,13 +22,9 @@ const HalftoneWordmarkFooter = dynamic(
 export function Footer() {
   return (
     <HalftoneWordmarkFooter
-      wordmark="GDG • BPPIMT, KOLKATA"
+      wordmark=""
       label="GDG on Campus BPPIMT"
       meta="B.P. Poddar Institute of Management and Technology • Kolkata"
-      dotGap={6}
-      radius={95}
-      height="100dvh"
-      canvasOpacity={0.48}
       showCampus={true}
     />
   );
