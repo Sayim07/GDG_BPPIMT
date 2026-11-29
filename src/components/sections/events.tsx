@@ -271,9 +271,9 @@ function BlankBlinkEventCard({ slotIndex }: { slotIndex: number }) {
   return (
     <div className="w-[280px] sm:w-[320px] md:w-[335px] flex-shrink-0 snap-start flex flex-col rounded-2xl border-2 border-dashed border-border-strong bg-surface-card shadow-xs overflow-hidden select-none">
       <div className={`${bannerTint} p-2.5 sm:p-3`}>
-        <div className="h-28 sm:h-32 w-full rounded-xl border border-dashed border-border-strong bg-surface-card flex flex-col items-center justify-center p-3 text-center animate-pulse">
+        <div className="h-28 sm:h-32 w-full rounded-xl border border-dashed border-border-strong bg-surface-card flex flex-col items-center justify-center p-3 text-center">
           <div className="flex items-center gap-1.5 mb-1.5">
-            <span className="w-2 h-2 rounded-full bg-[#4285F4] animate-ping" />
+            <span className="w-2 h-2 rounded-full bg-[#4285F4]" />
             <span className="w-2 h-2 rounded-full bg-[#EA4335]" />
             <span className="w-2 h-2 rounded-full bg-[#FBBC05]" />
             <span className="w-2 h-2 rounded-full bg-[#34A853]" />
@@ -801,8 +801,8 @@ export function Events({ isCard = false }: { isCard?: boolean } = {}) {
                       {isPastTab && item.isRecent && (
                         <div className="mb-2">
                           <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[10px] font-mono font-black uppercase bg-[#e6f4ea] dark:bg-[#132d18] text-[#137333] dark:text-[#81c995] border border-[#ceead6] dark:border-[#1e4624] shadow-2xs">
-                            <span className="w-1.5 h-1.5 rounded-full bg-[#34A853] animate-pulse" />
-                            <span>⚡ Recently Concluded</span>
+                            <span className="w-1.5 h-1.5 rounded-full bg-[#34A853]" />
+                            <span>Recently Concluded</span>
                           </span>
                         </div>
                       )}

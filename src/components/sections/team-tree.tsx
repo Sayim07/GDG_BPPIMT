@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Lightbulb } from "lucide-react";
 import {
   TechDomainIcon,
   AimlDomainIcon,
@@ -226,7 +226,7 @@ function RetroMessageBox({
         <div className="flex items-center justify-between gap-2 mb-1 pb-1 border-b-2 border-black/10">
           <div className="flex items-center gap-1.5 min-w-0">
             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[9.5px] font-mono font-black uppercase bg-[#FFE600] text-black border-[1.5px] border-black shadow-[1.5px_1.5px_0px_0px_#000] flex-none">
-              <span className="w-1.5 h-1.5 rounded-full bg-black inline-block animate-pulse" />
+              <span className="w-1.5 h-1.5 rounded-full bg-black inline-block" />
               <span>{getMemberBadgeLabel(member)}</span>
             </span>
             <span className="text-[10.5px] font-mono font-bold text-slate-500 uppercase truncate">
@@ -253,7 +253,7 @@ function RetroMessageBox({
 
         {member.funFact && (
           <div className="mt-2 p-2 sm:p-2.5 rounded-xl border-2 border-black bg-[#FEF3C7] shadow-[2px_2px_0px_0px_#000] text-[10.5px] sm:text-[11px] font-bold text-amber-950 flex items-start gap-1.5 leading-snug">
-            <span className="flex-none text-xs">💡</span>
+            <Lightbulb className="w-3.5 h-3.5 flex-none mt-0.5 text-amber-800" />
             <span className="line-clamp-2">{member.funFact}</span>
           </div>
         )}
@@ -336,7 +336,7 @@ function MobileRetroMessageBox({ member }: { member: TeamMember }) {
         {/* Fun Fact */}
         {member.funFact && (
           <div className="mt-2 p-2 rounded-xl border-2 border-black bg-[#FEF3C7] shadow-[2px_2px_0px_0px_#000] text-[10.5px] font-bold text-amber-950 flex items-start gap-1.5 leading-snug">
-            <span className="flex-none text-xs">💡</span>
+            <Lightbulb className="w-3.5 h-3.5 flex-none mt-0.5 text-amber-800" />
             <span>{member.funFact}</span>
           </div>
         )}

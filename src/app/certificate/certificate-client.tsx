@@ -14,6 +14,10 @@ import {
   UserCheck,
   Ghost,
   Sparkles,
+  ClipboardX,
+  PencilLine,
+  SearchX,
+  Info,
 } from "lucide-react";
 
 interface CertificateData {
@@ -428,10 +432,7 @@ export function CertificateClient() {
                 {/* Top Status Header */}
                 <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-zinc-200 dark:border-zinc-700">
                   <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-800/60 text-xs sm:text-sm font-semibold">
-                    <span className="relative flex h-2 w-2">
-                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75" />
-                      <span className="relative inline-flex rounded-full h-2 w-2 bg-red-500" />
-                    </span>
+                    <span className="inline-flex rounded-full h-2 w-2 bg-red-500" />
                     <span>
                       {errorCode === "NOT_ATTENDED"
                         ? "Attendance Not Marked"
@@ -446,32 +447,25 @@ export function CertificateClient() {
                   </span>
                 </div>
 
-                {/* Main Content with Animated Emoji */}
+                {/* Main Content with Line Icon */}
                 <div className="flex items-start gap-4 sm:gap-5">
-                  {/* Friendly Animated Emoji Avatar */}
-                  <motion.div
-                    animate={{
-                      rotate: [0, -10, 10, -6, 6, 0],
-                      scale: [1, 1.08, 1],
-                    }}
-                    transition={{
-                      duration: 1.5,
-                      repeat: Infinity,
-                      repeatDelay: 3,
-                      ease: "easeInOut",
-                    }}
-                    className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-zinc-100 dark:bg-zinc-700/60 border-2 border-zinc-300 dark:border-zinc-600 flex items-center justify-center flex-shrink-0 text-2xl sm:text-3xl select-none"
-                  >
-                    {errorCode === "NOT_ATTENDED" ? "📋" : errorCode === "EMPTY_INPUT" ? "✍️" : "🤔"}
-                  </motion.div>
+                  <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-zinc-100 dark:bg-zinc-700/60 border-2 border-zinc-300 dark:border-zinc-600 flex items-center justify-center flex-shrink-0 text-zinc-700 dark:text-zinc-200">
+                    {errorCode === "NOT_ATTENDED" ? (
+                      <ClipboardX className="w-6 h-6" />
+                    ) : errorCode === "EMPTY_INPUT" ? (
+                      <PencilLine className="w-6 h-6" />
+                    ) : (
+                      <SearchX className="w-6 h-6" />
+                    )}
+                  </div>
 
                   <div className="space-y-3 flex-1">
                     <h4 className="text-lg sm:text-xl font-bold text-black dark:text-white leading-snug">
                       {errorCode === "NOT_ATTENDED"
-                        ? "Attendance not recorded for this event 📋"
+                        ? "Attendance not recorded for this event"
                         : errorCode === "EMPTY_INPUT"
-                        ? "Please enter your name or email first ✍️"
-                        : "Oops! We couldn't find your name on the list 😅"}
+                        ? "Please enter your name or email first"
+                        : "We couldn't find your name on the list"}
                     </h4>
 
                     <p className="text-sm sm:text-base text-zinc-700 dark:text-zinc-300 leading-relaxed">
@@ -498,7 +492,7 @@ export function CertificateClient() {
                     {errorCode !== "EMPTY_INPUT" && (
                       <div className="p-4 rounded-xl bg-zinc-50 dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-700 space-y-2 text-sm text-zinc-700 dark:text-zinc-300">
                         <p className="font-semibold text-black dark:text-white flex items-center gap-2">
-                          <span>💡</span>
+                          <Info className="w-4 h-4 text-zinc-600 dark:text-zinc-300 flex-shrink-0" />
                           <span>Quick things to double-check:</span>
                         </p>
                         <ul className="space-y-1.5 pl-6 list-disc">

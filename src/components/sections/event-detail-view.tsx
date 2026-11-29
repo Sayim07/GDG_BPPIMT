@@ -204,7 +204,7 @@ export function EventDetailView({ event }: EventDetailViewProps) {
                   <Icon className="w-4 h-4" />
                   <span>{tab.label}</span>
                   {active && (
-                    <span className="w-1.5 h-1.5 rounded-full bg-black inline-block ml-0.5 animate-pulse" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-black inline-block ml-0.5" />
                   )}
                 </button>
               );

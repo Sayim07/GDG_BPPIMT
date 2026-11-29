@@ -385,7 +385,7 @@ export function Hero() {
         setMaleBubbleText("Great landing spot! 🪂🔥");
         setTimeout(() => setShowMaleBubble(false), 3800);
       } else {
-        setFemaleBubbleText("Landed safely! ✨");
+        setFemaleBubbleText("Landed safely!");
         setTimeout(() => setShowFemaleBubble(false), 3800);
       }
 
@@ -820,7 +820,7 @@ export function Hero() {
             <span className="text-[11px] font-medium tracking-widest uppercase opacity-60">
               Scroll to explore
             </span>
-            <ChevronDown className="w-4 h-4 mt-0.5 opacity-50 animate-bounce" />
+            <ChevronDown className="w-4 h-4 mt-0.5 opacity-50" />
           </div>
         )}
       </div>
