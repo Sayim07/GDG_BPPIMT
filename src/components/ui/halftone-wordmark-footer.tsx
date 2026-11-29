@@ -40,6 +40,10 @@ export interface HalftoneWordmarkFooterProps {
   height?: string;
   /** Extra root class names. */
   className?: string;
+  /** Opacity of the background halftone canvas text dots. Defaults to 0.28. */
+  canvasOpacity?: number;
+  /** Whether to render BPPIMT college campus architecture outline. Defaults to true. */
+  showCampus?: boolean;
 }
 
 const DEFAULT_COLUMNS: FooterColumn[] = [
@@ -117,6 +121,40 @@ const HWF_CSS = `
 .hwf-root canvas {
   position: absolute; inset: 0; width: 100%; height: 100%; display: block; max-width: none;
   pointer-events: auto; cursor: pointer;
+  z-index: 0;
+  opacity: var(--hwf-canvas-opacity, 0.28);
+  transition: opacity 0.35s ease;
+}
+.hwf-root:hover canvas {
+  opacity: calc(var(--hwf-canvas-opacity, 0.28) + 0.08);
+}
+.hwf-campus-overlay {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 1;
+  pointer-events: none;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+}
+.hwf-campus-overlay img {
+  max-height: clamp(240px, 48vh, 520px);
+  width: 100%;
+  object-fit: contain;
+  object-position: bottom center;
+}
+@media (max-width: 767px) {
+  .hwf-campus-overlay {
+    position: relative;
+    margin-top: -24px;
+    padding-bottom: 8px;
+  }
+  .hwf-campus-overlay img {
+    max-height: 220px;
+  }
 }
 .hwf-top {
   position: relative; z-index: 2; display: flex; flex-wrap: wrap; justify-content: space-between;
@@ -257,6 +295,8 @@ export function HalftoneWordmarkFooter({
   fontWeight = 700,
   height = "560px",
   className = "",
+  canvasOpacity = 0.28,
+  showCampus = true,
 }: HalftoneWordmarkFooterProps) {
   const { resolvedTheme } = useTheme();
   const [mounted, setMounted] = React.useState(false);
@@ -491,7 +531,8 @@ export function HalftoneWordmarkFooter({
           totalArtworkH = logoH + logoTextGap + effectiveCap + effectiveDescent;
         }
 
-        const availCenter = availTop + (availBottom - availTop) * 0.5;
+        // Position artwork slightly higher in the sky so the GDG logo floats clearly and wordmark sits gracefully behind the campus skyline
+        const availCenter = availTop + (availBottom - availTop) * 0.42;
         logoY = Math.round(availCenter - totalArtworkH / 2);
         if (logoY < availTop + 10) logoY = availTop + 10;
         if (logoY + totalArtworkH > availBottom) {
@@ -637,8 +678,7 @@ export function HalftoneWordmarkFooter({
     const draw = (now: number) => {
       const o = opts.current;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.fillStyle = o.colors.background;
-      ctx.fillRect(0, 0, w, h);
+      ctx.clearRect(0, 0, w, h);
 
       const r = o.interactive && !reduced ? Math.max(0, o.radius) : 0;
       const ringAge = ring.t < 0 ? 1e9 : now - ring.t;
@@ -901,6 +941,7 @@ export function HalftoneWordmarkFooter({
           "--hwf-link": colors.link,
           "--hwf-accent": colors.accent,
           "--hwf-border": colors.border,
+          "--hwf-canvas-opacity": canvasOpacity ?? 0.28,
         } as React.CSSProperties
       }
     >
@@ -984,6 +1025,24 @@ export function HalftoneWordmarkFooter({
           </button>
         ) : null}
       </div>
+
+      {/* Campus Building Structure (Grounded in front of halftone canvas dots) */}
+      {showCampus && (
+        <div className="hwf-campus-overlay pointer-events-none select-none" aria-hidden="true">
+          {/* Soft atmospheric gradient grounding the building base and keeping lower window grids clean */}
+          <div className="absolute inset-x-0 bottom-0 h-32 sm:h-48 bg-gradient-to-t from-[var(--hwf-bg)] via-[var(--hwf-bg)]/40 to-transparent pointer-events-none" />
+
+          <div className="relative mx-auto w-full max-w-[1440px] px-3 sm:px-6">
+            <img
+              src="/images/bppimt-campus.png"
+              alt="B.P. Poddar Institute of Management and Technology Campus Architecture"
+              className="block h-auto w-full object-contain object-bottom opacity-85 invert dark:opacity-90 dark:invert-0 drop-shadow-sm"
+              loading="lazy"
+              decoding="async"
+            />
+          </div>
+        </div>
+      )}
 
       {/* Dynamic Artwork Spacer on Mobile (prevents 100dvh jump & bottom void) */}
       <div ref={stageRef} className="hwf-mobile-stage" aria-hidden="true" />

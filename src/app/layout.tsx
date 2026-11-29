@@ -4,7 +4,6 @@ import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Navbar } from "@/components/navbar";
 import { Footer } from "@/components/footer";
-import { Footer2 } from "@/components/footer2";
 import { AgentationProvider } from "@/components/dev/agentation-provider";
 import GDGPreloader from "@/components/GDGPreloader";
 
@@ -249,7 +248,6 @@ export default function RootLayout({
           <Navbar />
           <div className="flex-1">{children}</div>
           <Footer />
-          <Footer2 />
           <AgentationProvider />
         </ThemeProvider>
       </body>
