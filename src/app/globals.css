@@ -39,6 +39,19 @@ body {
   text-rendering: optimizeLegibility;
 }
 
+/* Prevent cursor-dragging / ghost-image pull on all images, SVGs, and links */
+img,
+svg,
+a {
+  -webkit-user-drag: none;
+}
+
+img,
+svg {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
 /* Performance optimizations for smooth rendering on low-end hardware */
 @media (prefers-reduced-motion: reduce) {
   *,
