@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import Link from "next/link";
-import Image from "next/image";
 import dynamic from "next/dynamic";
 import { useTheme } from "next-themes";
 import { Sun, Moon } from "lucide-react";
@@ -37,15 +36,19 @@ export function Navbar() {
       <div className="h-14 sm:h-16 max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 flex items-center justify-between">
         {/* Brand Logo & Name */}
         <Link href="/" className="flex items-center gap-2 sm:gap-3 group min-w-0">
-          {/* Official GDG Logo (Crisp 5.6KB SVG instead of 165KB PNG) */}
-          <Image
-            src="/images/gdg-logo.svg"
-            alt="GDG on Campus BPPIMT Logo"
-            width={42}
-            height={25}
-            priority
-            className="object-contain w-auto h-5 sm:h-8 flex-shrink-0"
-          />
+          {/* Official GDG Logo — crisp vector capsules with dark border */}
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="4 2 232 136"
+            preserveAspectRatio="xMidYMid meet"
+            aria-label="GDG on Campus BPPIMT Logo"
+            className="w-auto h-5 sm:h-8 flex-shrink-0"
+          >
+            <rect x="10" y="30" width="104" height="42" rx="21" transform="rotate(-36 62 51)" fill="#EA4335" stroke="#171717" strokeWidth="5.5" strokeLinejoin="round" />
+            <rect x="10" y="68" width="104" height="42" rx="21" transform="rotate(36 62 89)" fill="#4285F4" stroke="#171717" strokeWidth="5.5" strokeLinejoin="round" />
+            <rect x="126" y="68" width="104" height="42" rx="21" transform="rotate(-36 178 89)" fill="#FBBC04" stroke="#171717" strokeWidth="5.5" strokeLinejoin="round" />
+            <rect x="126" y="30" width="104" height="42" rx="21" transform="rotate(36 178 51)" fill="#34A853" stroke="#171717" strokeWidth="5.5" strokeLinejoin="round" />
+          </svg>
 
           <div className="flex flex-col min-w-0">
             <span className="font-bold tracking-tight text-text-primary leading-tight text-sm sm:text-base">
