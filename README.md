@@ -28,4 +28,3 @@ For more information, visit our website or follow us on [social media](https://g
 ## 📌 Links
 
 * 🌐 **Website**: [https://gdgbppimt.vercel.app/](https://gdgbppimt.vercel.app/)
-* 📂 **GitHub Repo**: [https://github.com/Sayim07/GDG_BPPIMT](https://github.com/Sayim07/GDG_BPPIMT)
