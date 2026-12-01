@@ -42,8 +42,9 @@ export function isSameOriginRequest(request: Request): boolean {
   }
 }
 
-function getExpectedPassword(): string {
-  return process.env.ADMIN_PASSWORD || "meracollegebest#joke";
+function getExpectedPassword(): string | null {
+  const pwd = process.env.ADMIN_PASSWORD?.trim();
+  return pwd ? pwd : null;
 }
 
 function normalizeName(value: string): string {
@@ -61,6 +62,7 @@ export function findAuthorizedMember(username: string): TeamMember | null {
 
 export function verifyAdminPassword(inputPassword: string): boolean {
   const expected = getExpectedPassword();
+  if (!expected) return false;
   const inputHash = crypto.createHash("sha256").update(inputPassword).digest();
   const expectedHash = crypto.createHash("sha256").update(expected).digest();
   return crypto.timingSafeEqual(inputHash, expectedHash);
