@@ -98,19 +98,19 @@ export function SocialSection() {
       ctaText: "Star & Fork"
     },
     {
-      name: "WhatsApp Community",
-      tagline: "Study Jams & Hackathon Alerts",
-      handle: "Official Discussion Group",
+      name: "Facebook Page",
+      tagline: "Campus Updates & Event Highlights",
+      handle: "@bppimtofficial",
       description:
-        "Real-time announcements, instant hackathon team formations, quick peer problem-solving, and study jam notifications.",
+        "Official college updates, event photo galleries, community announcements, and live session broadcasts.",
       href:
-        chapter.socials?.whatsapp ||
-        "https://chat.whatsapp.com/invite/gdg-bppimt",
-      icon: MessageCircle,
-      accentColor: "#25D366",
-      badge: "Instant Chat",
-      characterImage: "/images/characters/whatsapp.png",
-      ctaText: "Join Group"
+        chapter.socials?.facebook ||
+        "https://www.facebook.com/bppimtofficial/",
+      icon: Facebook,
+      accentColor: "#1877F2",
+      badge: "Official Page",
+      characterImage: "/images/characters/facebook.png",
+      ctaText: "Follow Page"
     },
     {
       name: "Instagram",
