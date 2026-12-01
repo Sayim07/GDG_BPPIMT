@@ -97,7 +97,7 @@ export function SocialSection() {
       characterImage: "/images/characters/github.png",
       ctaText: "Star & Fork"
     },
-    {
+ {
       name: "Facebook Page",
       tagline: "Campus Updates & Event Highlights",
       handle: "@bppimtofficial",
