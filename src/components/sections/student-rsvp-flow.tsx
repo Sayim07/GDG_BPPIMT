@@ -310,7 +310,11 @@ export function StudentRsvpFlow({
             <img
               src={event.thumbnailUrl}
               alt={event.title}
-              className="w-full h-full object-cover"
+              className="w-full h-full"
+              style={{
+                objectFit: event.thumbnailFit === "contain" ? "contain" : "cover",
+                objectPosition: event.thumbnailPosition || "50% 50%",
+              }}
             />
           </div>
         ) : (

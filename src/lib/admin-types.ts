@@ -20,6 +20,8 @@ export interface RsvpField {
 
 export interface AdminEvent extends DetailedEvent {
   thumbnailUrl?: string;
+  thumbnailPosition?: string; // e.g. "50% 50%" or "50% 20%"
+  thumbnailFit?: "cover" | "contain";
   rsvpEnabled?: boolean;
   rsvpFields?: RsvpField[];
   sheetUrl?: string;

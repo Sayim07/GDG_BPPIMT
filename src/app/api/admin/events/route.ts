@@ -235,6 +235,11 @@ export async function POST(request: Request) {
     rsvpEnabled: rawEvent.rsvpEnabled !== false,
     rsvpFields,
     thumbnailUrl,
+    thumbnailPosition:
+      typeof rawEvent.thumbnailPosition === "string" && rawEvent.thumbnailPosition.trim()
+        ? rawEvent.thumbnailPosition.trim().slice(0, 32)
+        : "50% 50%",
+    thumbnailFit: rawEvent.thumbnailFit === "contain" ? "contain" : "cover",
     sheetUrl: typeof rawEvent.sheetUrl === "string" ? rawEvent.sheetUrl.trim() : undefined,
     createdBy: session.name,
     createdAt: rawEvent.createdAt || new Date().toISOString(),

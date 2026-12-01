@@ -5,6 +5,8 @@ import { readAdminStore } from "@/lib/admin-store";
 import { AdminEvent } from "@/lib/admin-types";
 import { EventDetailView } from "@/components/sections/event-detail-view";
 
+export const dynamic = "force-dynamic";
+
 function findEventAnywhere(id: string): AdminEvent | undefined {
   const custom = readAdminStore().events.find((e) => e.id === id);
   if (custom) return custom;

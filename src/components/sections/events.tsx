@@ -15,11 +15,10 @@ import {
   History,
 } from "lucide-react";
 import { FoldText } from "@/components/ui/fold-text";
+import { AdminEvent } from "@/lib/admin-types";
 import {
   ALL_EVENTS,
   DetailedEvent,
-  getUpcomingEvents,
-  getPastEvents,
 } from "@/data/all-events";
 
 type Tab = "upcoming" | "past";
@@ -39,7 +38,7 @@ export function EventCardBanner({
   className = "",
   size = "sm",
 }: {
-  event: Partial<DetailedEvent>;
+  event: Partial<AdminEvent>;
   idx?: number;
   isFeatured?: boolean;
   className?: string;
@@ -48,6 +47,33 @@ export function EventCardBanner({
   const theme = BANNER_THEMES[idx % BANNER_THEMES.length];
   const style = isFeatured ? "featured" : event.bannerStyle || "techsprint";
   const isLarge = size === "lg";
+
+  if (event.thumbnailUrl) {
+    return (
+      <div
+        className={`${theme.bg} ${
+          isLarge ? "p-3 sm:p-5 md:p-6" : "p-2.5 sm:p-3"
+        } border-b border-black/80 ${className}`}
+      >
+        <div
+          className={`relative ${
+            isLarge ? "h-40 sm:h-52 md:h-60" : "h-28 sm:h-32"
+          } w-full rounded-xl sm:rounded-2xl border border-black/80 bg-zinc-900 overflow-hidden shadow-xs`}
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={event.thumbnailUrl}
+            alt={event.title || "GDG Event Thumbnail"}
+            className="w-full h-full"
+            style={{
+              objectFit: event.thumbnailFit === "contain" ? "contain" : "cover",
+              objectPosition: event.thumbnailPosition || "50% 50%",
+            }}
+          />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -363,9 +389,37 @@ export function Events({ isCard = false }: { isCard?: boolean } = {}) {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(true);
+  const [allEvents, setAllEvents] = useState<AdminEvent[]>(ALL_EVENTS);
 
-  const upcoming = useMemo(() => getUpcomingEvents(), []);
-  const past = useMemo(() => getPastEvents(), []);
+  useEffect(() => {
+    let active = true;
+    fetch("/api/events")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (active && Array.isArray(data) && data.length > 0) {
+          setAllEvents(data);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const upcoming = useMemo(
+    () =>
+      allEvents
+        .filter((e) => e.status === "upcoming")
+        .sort((a, b) => (new Date(b.date).getTime() || 0) - (new Date(a.date).getTime() || 0)),
+    [allEvents]
+  );
+  const past = useMemo(
+    () =>
+      allEvents
+        .filter((e) => e.status === "past")
+        .sort((a, b) => (new Date(b.date).getTime() || 0) - (new Date(a.date).getTime() || 0)),
+    [allEvents]
+  );
 
   const isPastTab = activeTab === "past";
 

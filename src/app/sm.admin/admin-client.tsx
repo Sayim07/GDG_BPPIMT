@@ -1203,18 +1203,23 @@ export function AdminClient() {
                       />
                     </div>
 
-                    {/* Thumbnail Upload + Banner Style */}
-                    <div className="space-y-2">
-                      <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
-                        Event thumbnail (upload or URL)
-                      </label>
+                    {/* Thumbnail Upload + Ratio Guide + Framing Controls */}
+                    <div className="space-y-2.5">
+                      <div>
+                        <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                          Event thumbnail (upload or URL)
+                        </label>
+                        <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">
+                          Recommended: <span className="font-mono font-medium">16:9 Landscape (1200×675 px)</span> · PNG, JPG, or WEBP
+                        </p>
+                      </div>
                       <div className="flex flex-wrap items-center gap-2">
                         <label className={`${RETRO_BTN_SECONDARY} inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium min-h-[38px]`}>
                           <Upload className="w-4 h-4" />
                           <span>Upload image</span>
                           <input
                             type="file"
-                            accept="image/*"
+                            accept="image/png,image/jpeg,image/webp,image/gif"
                             onChange={handleThumbnailUpload}
                             className="hidden"
                           />
@@ -1222,7 +1227,14 @@ export function AdminClient() {
                         {editingEvent.thumbnailUrl && (
                           <button
                             type="button"
-                            onClick={() => setEditingEvent({ ...editingEvent, thumbnailUrl: "" })}
+                            onClick={() =>
+                              setEditingEvent({
+                                ...editingEvent,
+                                thumbnailUrl: "",
+                                thumbnailPosition: "50% 50%",
+                                thumbnailFit: "cover",
+                              })
+                            }
                             className="px-3 py-2 rounded-lg border border-zinc-300 dark:border-zinc-700 text-xs text-zinc-600 dark:text-zinc-400 cursor-pointer"
                           >
                             Clear thumbnail
@@ -1243,12 +1255,106 @@ export function AdminClient() {
                         className={`${RETRO_INPUT} w-full min-h-[38px] px-3 py-1.5 text-xs`}
                       />
                       {editingEvent.thumbnailUrl && (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={editingEvent.thumbnailUrl}
-                          alt="Thumbnail preview"
-                          className="w-full h-32 object-cover rounded-lg border border-zinc-800/15 dark:border-zinc-700"
-                        />
+                        <div className={`${RETRO_SUBCARD} p-3 space-y-2.5`}>
+                          <div className="relative w-full aspect-video rounded-lg border border-zinc-800/15 dark:border-zinc-700 bg-zinc-900 overflow-hidden">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={editingEvent.thumbnailUrl}
+                              alt="Thumbnail preview"
+                              className="w-full h-full"
+                              style={{
+                                objectFit:
+                                  editingEvent.thumbnailFit === "contain" ? "contain" : "cover",
+                                objectPosition: editingEvent.thumbnailPosition || "50% 50%",
+                              }}
+                            />
+                          </div>
+
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setEditingEvent({ ...editingEvent, thumbnailFit: "cover" })
+                                }
+                                className={`px-2.5 py-1 rounded text-[11px] font-medium border cursor-pointer ${
+                                  (editingEvent.thumbnailFit || "cover") === "cover"
+                                    ? "bg-[#E8F0FE] text-[#1967D2] border-[#1967D2]/30"
+                                    : "bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 border-zinc-300 dark:border-zinc-700"
+                                }`}
+                              >
+                                Fill Frame
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setEditingEvent({ ...editingEvent, thumbnailFit: "contain" })
+                                }
+                                className={`px-2.5 py-1 rounded text-[11px] font-medium border cursor-pointer ${
+                                  editingEvent.thumbnailFit === "contain"
+                                    ? "bg-[#E8F0FE] text-[#1967D2] border-[#1967D2]/30"
+                                    : "bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 border-zinc-300 dark:border-zinc-700"
+                                }`}
+                              >
+                                Fit Full Image
+                              </button>
+                            </div>
+
+                            {(editingEvent.thumbnailFit || "cover") === "cover" && (
+                              <div className="flex items-center gap-1">
+                                {[
+                                  { label: "Top", pos: "50% 0%" },
+                                  { label: "Center", pos: "50% 50%" },
+                                  { label: "Bottom", pos: "50% 100%" },
+                                ].map((preset) => (
+                                  <button
+                                    key={preset.label}
+                                    type="button"
+                                    onClick={() =>
+                                      setEditingEvent({
+                                        ...editingEvent,
+                                        thumbnailPosition: preset.pos,
+                                      })
+                                    }
+                                    className={`px-2 py-1 rounded text-[11px] font-medium border cursor-pointer ${
+                                      (editingEvent.thumbnailPosition || "50% 50%") === preset.pos
+                                        ? "bg-zinc-800 text-white border-zinc-800"
+                                        : "bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 border-zinc-300 dark:border-zinc-700"
+                                    }`}
+                                  >
+                                    {preset.label}
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+
+                          {(editingEvent.thumbnailFit || "cover") === "cover" && (
+                            <div className="flex items-center gap-2.5">
+                              <span className="text-[11px] text-zinc-500 whitespace-nowrap">
+                                Adjust crop
+                              </span>
+                              <input
+                                type="range"
+                                min={0}
+                                max={100}
+                                value={parseInt(
+                                  (editingEvent.thumbnailPosition || "50% 50%")
+                                    .split(" ")[1]
+                                    ?.replace("%", "") || "50",
+                                  10
+                                )}
+                                onChange={(e) =>
+                                  setEditingEvent({
+                                    ...editingEvent,
+                                    thumbnailPosition: `50% ${e.target.value}%`,
+                                  })
+                                }
+                                className="w-full accent-[#2b6cb0] cursor-pointer"
+                              />
+                            </div>
+                          )}
+                        </div>
                       )}
                     </div>
 
