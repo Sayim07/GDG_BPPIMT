@@ -7,9 +7,8 @@ import {
   Globe,
   Linkedin,
   Github,
-  MessageCircle,
+  Facebook,
   Instagram,
-  Twitter,
   ArrowUpRight,
   Check,
   Copy
@@ -75,7 +74,7 @@ export function SocialSection() {
         "Leadership spotlights, event announcements, speaker profiles, industry mentorship, and official chapter milestones.",
       href:
         chapter.socials?.linkedin ||
-        "https://www.linkedin.com/company/gdgbppimt/",
+        "https://www.linkedin.com/company/gdg-bppimt/", // Verify exact slug on LinkedIn & chapter.json
       icon: Linkedin,
       accentColor: "#0A66C2",
       badge: "Professional",
@@ -97,7 +96,7 @@ export function SocialSection() {
       characterImage: "/images/characters/github.png",
       ctaText: "Star & Fork"
     },
- {
+    {
       name: "Facebook Page",
       tagline: "Campus Updates & Event Highlights",
       handle: "@bppimtofficial",
@@ -120,13 +119,13 @@ export function SocialSection() {
         "Event recap reels, behind-the-scenes organizer culture, tech memes, countdown stories, and community visual highlights.",
       href:
         chapter.socials?.instagram ||
-        "https://www.instagram.com/gdg.bppimt/",
+        "https://www.instagram.com/gdg.bppimt/", // Verify exact handle in chapter.json
       icon: Instagram,
       accentColor: "#E4405F",
       badge: "Visuals & Reels",
       characterImage: "/images/characters/instagram.png",
       ctaText: "Follow Us"
-    },
+    }
   ];
 
   return (
@@ -152,7 +151,7 @@ export function SocialSection() {
         </h1>
       </div>
 
-      {/* 6 Social Cards Grid (3 Columns on Desktop, 2 on Tablet, 1 on Mobile) */}
+      {/* Social Cards Grid (3 Columns on Desktop, 2 on Tablet, 1 on Mobile) */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-7 gap-y-20 lg:gap-y-24 pt-10 sm:pt-14">
         {socialChannels.map((channel) => {
           const Icon = channel.icon;
@@ -174,9 +173,8 @@ export function SocialSection() {
                 style={{ backgroundColor: channel.accentColor }}
               />
 
-              {/* 3D Character Avatar (Uniform positioning across all cards) */}
+              {/* 3D Character Avatar */}
               <div className="absolute -top-10 sm:-top-12 lg:-top-14 right-2 sm:right-3 lg:right-4 w-32 h-32 sm:w-36 sm:h-36 lg:w-[152px] lg:h-[152px] pointer-events-none select-none z-20">
-                {/* Soft Ambient Spotlight behind Character */}
                 <div
                   className="absolute -inset-1 rounded-full blur-2xl opacity-25 group-hover:opacity-55 transition-opacity"
                   style={{ backgroundColor: channel.accentColor }}
@@ -195,9 +193,7 @@ export function SocialSection() {
 
               {/* Main Card Content */}
               <div className="p-6 sm:p-7 pt-7 relative z-10 flex flex-col flex-1">
-                {/* Top Row: Icon on left, with guaranteed safe right margin to avoid character */}
                 <div className="flex items-start justify-between mb-4 pr-32">
-                  {/* Channel Icon Container */}
                   <div
                     className="w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 transition-transform duration-300 group-hover:scale-110 shadow-xs"
                     style={{
@@ -209,7 +205,7 @@ export function SocialSection() {
                   </div>
                 </div>
 
-                {/* Badge Pill: Placed below Icon with zero chance of character overlap */}
+                {/* Badge Pill */}
                 <div className="mb-3">
                   <span
                     className="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] sm:text-[11px] font-bold tracking-wider uppercase"
@@ -238,16 +234,13 @@ export function SocialSection() {
                 </p>
               </div>
 
-              {/* Card Footer: Handle, Copy Link & External CTA Button */}
+              {/* Card Footer */}
               <div className="px-6 sm:px-7 py-4 bg-surface-subtle/50 dark:bg-surface-subtle/30 border-t border-border-subtle rounded-b-3xl flex items-center justify-between gap-3 relative z-10">
-                {/* Handle / Channel Reference */}
                 <span className="text-xs font-semibold text-text-secondary truncate max-w-[130px] sm:max-w-[160px]">
                   {channel.handle}
                 </span>
 
-                {/* Action Controls */}
                 <div className="flex items-center gap-1.5 shrink-0">
-                  {/* Copy Link Button */}
                   <button
                     type="button"
                     onClick={() => handleCopyLink(channel.href, channel.name)}
@@ -262,7 +255,6 @@ export function SocialSection() {
                     )}
                   </button>
 
-                  {/* External Visit Button */}
                   <a
                     href={channel.href}
                     target="_blank"
