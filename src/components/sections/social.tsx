@@ -72,9 +72,7 @@ export function SocialSection() {
       handle: "gdgbppimt",
       description:
         "Leadership spotlights, event announcements, speaker profiles, industry mentorship, and official chapter milestones.",
-      href:
-        chapter.socials?.linkedin ||
-        "https://www.linkedin.com/company/gdgbppimt/", // Verify exact slug on LinkedIn & chapter.json
+      href: "https://www.linkedin.com/company/gdgbppimt/", // Verify exact slug on LinkedIn & chapter.json
       icon: Linkedin,
       accentColor: "#0A66C2",
       badge: "Professional",
@@ -87,9 +85,7 @@ export function SocialSection() {
       handle: "Sayim07 / GDG_BPPIMT",
       description:
         "Official repository of website, community open-source starter templates, hackathon codebases, and student pull requests.",
-      href:
-        chapter.socials?.github ||
-        "https://github.com/Sayim07/GDG_BPPIMT",
+      href: "https://github.com/Sayim07/GDG_BPPIMT",
       icon: Github,
       accentColor: isDark ? "#E6EDF3" : "#24292F",
       badge: "Open Source",
@@ -102,9 +98,7 @@ export function SocialSection() {
       handle: "@bppimtofficial",
       description:
         "Official college updates, event photo galleries, community announcements, and live session broadcasts.",
-      href:
-        chapter.socials?.facebook ||
-        "https://www.facebook.com/bppimtofficial/",
+      href: "https://www.facebook.com/bppimtofficial/",
       icon: Facebook,
       accentColor: "#1877F2",
       badge: "Official Page",
@@ -117,9 +111,7 @@ export function SocialSection() {
       handle: "@gdg.bppimt",
       description:
         "Event recap reels, behind-the-scenes organizer culture, tech memes, countdown stories, and community visual highlights.",
-      href:
-        chapter.socials?.instagram ||
-        "https://www.instagram.com/gdg.bppimt/", // Verify exact handle in chapter.json
+      href: "https://www.instagram.com/gdg.bppimt/", // Verify exact handle in chapter.json
       icon: Instagram,
       accentColor: "#E4405F",
       badge: "Visuals & Reels",
