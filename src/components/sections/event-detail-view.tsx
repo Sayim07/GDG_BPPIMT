@@ -31,14 +31,23 @@ interface EventDetailViewProps {
 type TabKey = "about" | "highlights" | "prerequisites" | "venue";
 
 export function EventDetailView({ event }: EventDetailViewProps) {
-  const isPast = event.status === "past" || Boolean(event.rsvpClosed);
-  const isRsvpClosed = Boolean(event.rsvpClosed);
+  const isRsvpClosed =
+    Boolean(event.rsvpClosed) || (event.status === "past" && !event.rsvpEnabled);
+  const isPast = event.status === "past" || isRsvpClosed;
   const hasCertificate = Boolean(event.certificateAvailable);
   const actionUrl = isPast
     ? event.recapUrl || DIRECT_EVENT_RSVP_URL
     : event.rsvpUrl || DIRECT_EVENT_RSVP_URL;
 
   const [activeTab, setActiveTab] = useState<TabKey>("about");
+  const [showRsvpForm, setShowRsvpForm] = useState(false);
+
+  const handleOpenRsvp = () => {
+    setShowRsvpForm(true);
+    setTimeout(() => {
+      document.getElementById("rsvp-form")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 60);
+  };
 
   const tabs: { key: TabKey; label: string; icon: React.ElementType; available: boolean }[] = [
     {
@@ -392,10 +401,10 @@ export function EventDetailView({ event }: EventDetailViewProps) {
               </h3>
               <p className="text-xs sm:text-sm text-zinc-700 dark:text-zinc-300 font-medium mt-1 max-w-xl">
                 {hasCertificate
-                  ? "Event has concluded. Attendees who checked in on Bevy can now verify and download their official Event Certificate."
+                  ? "Event has concluded. Attendees who checked in can now verify and download their official Event Certificate."
                   : isPast
                   ? "Explore the official session recap, highlights, and resources on the GDG Community platform."
-                  : "Direct RSVP on the official Google Developer Groups Community platform."}
+                  : "Register directly on our GDG BPPIMT portal to get your instant QR Entry Pass."}
               </p>
             </div>
 
@@ -424,6 +433,15 @@ export function EventDetailView({ event }: EventDetailViewProps) {
                     </div>
                   )}
                 </>
+              ) : !isPast ? (
+                <button
+                  type="button"
+                  onClick={handleOpenRsvp}
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-7 py-3.5 sm:px-8 sm:py-4 rounded-xl border-[2.5px] border-black bg-[#4285F4] hover:bg-[#3367D6] text-white font-mono font-black text-xs sm:text-sm uppercase tracking-wider shadow-[4px_4px_0px_0px_#000] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[2px_2px_0px_0px_#000] active:translate-x-[4px] active:translate-y-[4px] active:shadow-none transition-[transform,box-shadow,background-color] cursor-pointer"
+                >
+                  <span>Register / RSVP Now</span>
+                  <ArrowUpRight className="w-4 h-4" />
+                </button>
               ) : (
                 <Link
                   href={actionUrl}
@@ -431,7 +449,7 @@ export function EventDetailView({ event }: EventDetailViewProps) {
                   rel="noopener noreferrer"
                   className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-7 py-3.5 sm:px-8 sm:py-4 rounded-xl border-[2.5px] border-black bg-[#4285F4] hover:bg-[#3367D6] text-white font-mono font-black text-xs sm:text-sm uppercase tracking-wider shadow-[4px_4px_0px_0px_#000] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[2px_2px_0px_0px_#000] active:translate-x-[4px] active:translate-y-[4px] active:shadow-none transition-[transform,box-shadow,background-color] cursor-pointer"
                 >
-                  <span>{isPast ? "View Official Recap" : "Register / RSVP Now"}</span>
+                  <span>View Official Recap</span>
                   <ArrowUpRight className="w-4 h-4" />
                 </Link>
               )}
@@ -439,8 +457,8 @@ export function EventDetailView({ event }: EventDetailViewProps) {
           </div>
         </div>
 
-        {/* Inline Student RSVP Form & QR Pass for Custom Admin Events */}
-        {event.isCustom && event.rsvpEnabled && !isRsvpClosed && (
+        {/* Inline Student RSVP Form & QR Pass on Main Website */}
+        {!isRsvpClosed && showRsvpForm && (
           <div id="rsvp-form" className="pt-2">
             <StudentRsvpFlow event={event} />
           </div>

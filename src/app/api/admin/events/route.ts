@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getAdminSession, isSameOriginRequest } from "@/lib/admin-auth";
 import {
   deleteCustomEvent,
+  getMergedCustomEvents,
   isValidAppsScriptUrl,
   isValidGoogleSheetUrl,
   isValidThumbnailUrl,
@@ -26,11 +27,12 @@ function slugifyId(title: string): string {
 export async function GET() {
   const session = await getAdminSession();
   const store = readAdminStore();
+  const customEvents = await getMergedCustomEvents();
 
   // Merge custom events with static chapter events (custom events/overrides take precedence)
-  const customMap = new Map(store.events.map((e) => [e.id, e]));
+  const customMap = new Map(customEvents.map((e) => [e.id, e]));
   const mergedEvents: AdminEvent[] = [
-    ...store.events,
+    ...customEvents,
     ...ALL_EVENTS.filter((e) => !customMap.has(e.id)).map((e) => {
       const closed = Boolean(e.rsvpClosed) || e.status === "past";
       return {
@@ -118,7 +120,8 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, message: "eventId is required" }, { status: 400 });
     }
     const store = readAdminStore();
-    const existingCustom = store.events.find((e) => e.id === eventId);
+    const customEvents = await getMergedCustomEvents();
+    const existingCustom = customEvents.find((e) => e.id === eventId);
     const existingStatic = ALL_EVENTS.find((e) => e.id === eventId);
     const base = existingCustom || existingStatic;
     if (!base) {
@@ -132,6 +135,10 @@ export async function POST(request: Request) {
       isCustom: Boolean(existingCustom?.isCustom),
     };
     const events = upsertCustomEvent(updated);
+    await syncToGoogleSheet(store.config.appsScriptUrl, {
+      action: "saveEvent",
+      event: updated,
+    });
     return NextResponse.json({ success: true, event: updated, events });
   }
 
@@ -277,5 +284,10 @@ export async function DELETE(request: Request) {
   }
 
   const events = deleteCustomEvent(eventId);
+  const store = readAdminStore();
+  await syncToGoogleSheet(store.config.appsScriptUrl, {
+    action: "deleteEvent",
+    eventId,
+  });
   return NextResponse.json({ success: true, events });
 }

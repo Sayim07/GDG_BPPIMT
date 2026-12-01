@@ -61,21 +61,21 @@ export const DEFAULT_RSVP_FIELDS: RsvpField[] = [
     label: "Full Name",
     type: "text",
     required: true,
-    placeholder: "e.g. Soumya Kanrar",
+    placeholder: "e.g. Sayim Mullick",
   },
   {
     id: "email",
     label: "Email Address",
     type: "email",
     required: true,
-    placeholder: "e.g. name@gmail.com",
+    placeholder: "e.g. sayimmullick@gmail.com",
   },
   {
     id: "phone",
     label: "WhatsApp / Phone Number",
     type: "tel",
     required: true,
-    placeholder: "e.g. 9876543210",
+    placeholder: "e.g. 83919XXXXX",
   },
   {
     id: "department",
@@ -146,13 +146,39 @@ function doPost(e) {
 
     if (action === "saveEvent") {
       var evSheet = getOrCreateSheet(ss, "Events", [
-        "Event ID", "Title", "Date", "Time", "Location", "Status", "Tag", "Updated At"
+        "Event ID", "Title", "Date", "Time", "Location", "Status", "Tag", "Updated At", "Event JSON"
       ]);
       var ev = data.event;
-      evSheet.appendRow([
+      var evJson = JSON.stringify(ev);
+      var evRows = evSheet.getDataRange().getValues();
+      var foundIdx = -1;
+      for (var k = 1; k < evRows.length; k++) {
+        if (String(evRows[k][0]).trim() === String(ev.id).trim()) {
+          foundIdx = k + 1;
+          break;
+        }
+      }
+      var rowValues = [
         ev.id, ev.title, ev.displayDate, ev.time || "", ev.location,
-        ev.status, ev.tag || "", new Date().toISOString()
-      ]);
+        ev.status, ev.tag || "", new Date().toISOString(), evJson
+      ];
+      if (foundIdx > 0) {
+        evSheet.getRange(foundIdx, 1, 1, rowValues.length).setValues([rowValues]);
+      } else {
+        evSheet.appendRow(rowValues);
+      }
+      return jsonOut({ success: true });
+    }
+
+    if (action === "deleteEvent") {
+      var delEvSheet = ss.getSheetByName("Events");
+      if (!delEvSheet) return jsonOut({ success: true });
+      var delEvRows = delEvSheet.getDataRange().getValues();
+      for (var m = delEvRows.length - 1; m >= 1; m--) {
+        if (String(delEvRows[m][0]).trim() === String(data.eventId).trim()) {
+          delEvSheet.deleteRow(m + 1);
+        }
+      }
       return jsonOut({ success: true });
     }
 
@@ -162,8 +188,58 @@ function doPost(e) {
   }
 }
 
-function doGet() {
-  return jsonOut({ ok: true, service: "GDG BPPIMT Sheet Sync" });
+function doGet(e) {
+  try {
+    var action = (e && e.parameter && e.parameter.action) ? String(e.parameter.action) : "";
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+
+    if (action === "getEvents") {
+      var evSheet = ss.getSheetByName("Events");
+      if (!evSheet) return jsonOut({ success: true, events: [] });
+      var rows = evSheet.getDataRange().getValues();
+      var events = [];
+      for (var i = 1; i < rows.length; i++) {
+        var rawJson = rows[i][8];
+        if (rawJson) {
+          try {
+            events.push(JSON.parse(String(rawJson)));
+          } catch (parseErr) {}
+        }
+      }
+      return jsonOut({ success: true, events: events });
+    }
+
+    if (action === "getRsvps") {
+      var rsvpSheet = ss.getSheetByName("RSVPs");
+      if (!rsvpSheet) return jsonOut({ success: true, rsvps: [] });
+      var rRows = rsvpSheet.getDataRange().getValues();
+      var rsvps = [];
+      for (var j = 1; j < rRows.length; j++) {
+        var r = rRows[j];
+        if (!r[0]) continue;
+        var parsedResp = {};
+        try { parsedResp = JSON.parse(String(r[5] || "{}")); } catch (e2) {}
+        rsvps.push({
+          ticketId: String(r[0]),
+          eventId: String(r[1]),
+          eventTitle: String(r[2]),
+          name: String(r[3]),
+          email: String(r[4]),
+          responses: parsedResp,
+          attended: String(r[6]).toUpperCase() === "YES",
+          checkedInAt: r[7] ? String(r[7]) : undefined,
+          checkedInBy: r[8] ? String(r[8]) : undefined,
+          submittedAt: String(r[9] || ""),
+          isTest: String(r[10]).toUpperCase() === "TEST"
+        });
+      }
+      return jsonOut({ success: true, rsvps: rsvps });
+    }
+
+    return jsonOut({ ok: true, service: "GDG BPPIMT Sheet Sync" });
+  } catch (err) {
+    return jsonOut({ success: false, error: String(err) });
+  }
 }
 
 function getOrCreateSheet(ss, name, headers) {

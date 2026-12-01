@@ -383,13 +383,21 @@ type TrackItem =
   | { type: "event"; event: DetailedEvent; isRecent: boolean; originalIndex: number }
   | { type: "divider"; key: string; label: string; theme: "yellow" | "blue" | "green" };
 
-export function Events({ isCard = false }: { isCard?: boolean } = {}) {
+export function Events({
+  isCard = false,
+  initialEvents,
+}: {
+  isCard?: boolean;
+  initialEvents?: AdminEvent[];
+} = {}) {
   const [activeTab, setActiveTab] = useState<Tab>("upcoming");
   const [pastFilter, setPastFilter] = useState<PastFilter>("all");
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(true);
-  const [allEvents, setAllEvents] = useState<AdminEvent[]>(ALL_EVENTS);
+  const [allEvents, setAllEvents] = useState<AdminEvent[]>(
+    initialEvents ?? ALL_EVENTS
+  );
 
   useEffect(() => {
     let active = true;

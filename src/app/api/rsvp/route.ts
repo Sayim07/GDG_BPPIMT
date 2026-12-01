@@ -4,6 +4,7 @@ import { getAdminSession, isSameOriginRequest } from "@/lib/admin-auth";
 import {
   addRsvpSubmission,
   deleteRsvpSubmission,
+  getMergedRsvps,
   readAdminStore,
   syncToGoogleSheet,
   writeAdminStore,
@@ -49,11 +50,11 @@ export async function GET(request: Request) {
 
   const { searchParams } = new URL(request.url);
   const eventId = searchParams.get("eventId")?.trim();
-  const store = readAdminStore();
+  const allRsvps = await getMergedRsvps();
 
   const rsvps = eventId
-    ? store.rsvps.filter((r) => r.eventId === eventId)
-    : store.rsvps;
+    ? allRsvps.filter((r) => r.eventId === eventId)
+    : allRsvps;
 
   return NextResponse.json({ success: true, rsvps });
 }

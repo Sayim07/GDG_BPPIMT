@@ -30,19 +30,30 @@ interface StudentRsvpFlowProps {
   onDeleteTestRsvp?: (ticketId: string) => Promise<void>;
 }
 
+const LEGACY_PLACEHOLDER_MAP: Record<string, string> = {
+  "e.g. Soumya Kanrar": "e.g. Sayim Mullick",
+  "e.g. name@gmail.com": "e.g. sayimmullick@gmail.com",
+  "e.g. 9876543210": "e.g. 83919XXXXX",
+};
+
 export function StudentRsvpFlow({
   event,
   isPreviewMode = false,
   onTestRsvpCreated,
   onDeleteTestRsvp,
 }: StudentRsvpFlowProps) {
-  const fields = useMemo(
-    () =>
+  const fields = useMemo(() => {
+    const rawFields =
       event.rsvpFields && event.rsvpFields.length > 0
         ? event.rsvpFields
-        : DEFAULT_RSVP_FIELDS,
-    [event.rsvpFields]
-  );
+        : DEFAULT_RSVP_FIELDS;
+    return rawFields.map((field) => ({
+      ...field,
+      placeholder: field.placeholder
+        ? (LEGACY_PLACEHOLDER_MAP[field.placeholder] ?? field.placeholder)
+        : field.placeholder,
+    }));
+  }, [event.rsvpFields]);
 
   const [responses, setResponses] = useState<Record<string, string | boolean>>(() => {
     const init: Record<string, string | boolean> = {};

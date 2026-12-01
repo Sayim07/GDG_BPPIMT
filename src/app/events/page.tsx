@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import { Events } from "@/components/sections/events";
 import { GridBackground } from "@/components/ui/grid-background";
+import { getMergedPublicEvents } from "@/lib/admin-store";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Events | GDG on Campus BPPIMT | GDG BPPIMT",
@@ -42,7 +45,9 @@ const eventsSchema = {
   ],
 };
 
-export default function EventsPage() {
+export default async function EventsPage() {
+  const initialEvents = await getMergedPublicEvents();
+
   return (
     <div className="relative w-full min-h-screen py-8 sm:py-12 bg-[#EEF7EE] dark:bg-[#0c140e] text-slate-900 dark:text-zinc-100 transition-colors overflow-hidden">
       <script
@@ -55,7 +60,7 @@ export default function EventsPage() {
 
       {/* Main Content Layer */}
       <div className="relative z-10 w-full">
-        <Events />
+        <Events initialEvents={initialEvents} />
       </div>
     </div>
   );

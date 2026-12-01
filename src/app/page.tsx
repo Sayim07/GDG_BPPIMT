@@ -5,8 +5,13 @@ import { Events } from "@/components/sections/events";
 import { Team } from "@/components/sections/team";
 import { ScrollStack, ScrollStackItem } from "@/components/ui/scroll-stack";
 import { CardsGlassBackground } from "@/components/ui/cards-glass-background";
+import { getMergedPublicEvents } from "@/lib/admin-store";
 
-export default function Home() {
+export const dynamic = "force-dynamic";
+
+export default async function Home() {
+  const initialEvents = await getMergedPublicEvents();
+
   return (
     <main className="w-full flex flex-col">
       <Hero />
@@ -43,7 +48,7 @@ export default function Home() {
             </ScrollStackItem>
 
             <ScrollStackItem key="events" id="events">
-              <Events isCard />
+              <Events isCard initialEvents={initialEvents} />
             </ScrollStackItem>
           </ScrollStack>
         </div>

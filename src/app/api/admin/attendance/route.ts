@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getAdminSession, isSameOriginRequest } from "@/lib/admin-auth";
-import { readAdminStore, syncToGoogleSheet, writeAdminStore } from "@/lib/admin-store";
+import { getMergedRsvps, readAdminStore, syncToGoogleSheet, writeAdminStore } from "@/lib/admin-store";
 
 function extractTicketId(raw: string): string {
   const trimmed = raw.trim();
@@ -45,7 +45,8 @@ export async function POST(request: Request) {
   }
 
   const store = readAdminStore();
-  const idx = store.rsvps.findIndex((r) => {
+  const allRsvps = await getMergedRsvps();
+  const idx = allRsvps.findIndex((r) => {
     if (eventId && r.eventId !== eventId) return false;
     return (
       r.ticketId.toLowerCase() === ticketId.toLowerCase() ||
@@ -64,7 +65,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const record = store.rsvps[idx];
+  const record = { ...allRsvps[idx] };
   if (record.attended) {
     return NextResponse.json({
       success: true,
@@ -78,7 +79,8 @@ export async function POST(request: Request) {
   record.attended = true;
   record.checkedInAt = nowIso;
   record.checkedInBy = session.name;
-  store.rsvps[idx] = record;
+  allRsvps[idx] = record;
+  store.rsvps = allRsvps;
   writeAdminStore(store);
 
   const sheetSync = await syncToGoogleSheet(store.config.appsScriptUrl, {

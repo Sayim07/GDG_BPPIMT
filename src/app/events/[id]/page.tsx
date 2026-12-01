@@ -1,14 +1,15 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ALL_EVENTS, getEventById } from "@/data/all-events";
-import { readAdminStore } from "@/lib/admin-store";
+import { getMergedCustomEvents } from "@/lib/admin-store";
 import { AdminEvent } from "@/lib/admin-types";
 import { EventDetailView } from "@/components/sections/event-detail-view";
 
 export const dynamic = "force-dynamic";
 
-function findEventAnywhere(id: string): AdminEvent | undefined {
-  const custom = readAdminStore().events.find((e) => e.id === id);
+async function findEventAnywhere(id: string): Promise<AdminEvent | undefined> {
+  const customEvents = await getMergedCustomEvents();
+  const custom = customEvents.find((e) => e.id === id);
   if (custom) return custom;
   return getEventById(id);
 }
@@ -25,7 +26,7 @@ export async function generateStaticParams() {
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { id } = await params;
-  const event = findEventAnywhere(id);
+  const event = await findEventAnywhere(id);
 
   if (!event) {
     return {
@@ -62,7 +63,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 export default async function EventDetailPage({ params }: PageProps) {
   const { id } = await params;
-  const event = findEventAnywhere(id);
+  const event = await findEventAnywhere(id);
 
   if (!event) {
     notFound();

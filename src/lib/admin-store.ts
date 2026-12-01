@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { getAllEvents } from "@/data/all-events";
 import {
   AdminConfig,
   AdminEvent,
@@ -143,6 +144,108 @@ export async function syncToGoogleSheet(
   } finally {
     clearTimeout(timer);
   }
+}
+
+export async function fetchSheetEvents(appsScriptUrl: string): Promise<AdminEvent[]> {
+  if (!appsScriptUrl || !isValidAppsScriptUrl(appsScriptUrl)) return [];
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 5000);
+  try {
+    const sep = appsScriptUrl.includes("?") ? "&" : "?";
+    const res = await fetch(`${appsScriptUrl}${sep}action=getEvents`, {
+      method: "GET",
+      signal: controller.signal,
+      redirect: "follow",
+      cache: "no-store",
+    });
+    if (!res.ok) return [];
+    const data = (await res.json()) as { success?: boolean; events?: AdminEvent[] };
+    if (data?.success && Array.isArray(data.events)) {
+      return data.events;
+    }
+    return [];
+  } catch {
+    return [];
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function fetchSheetRsvps(appsScriptUrl: string): Promise<RsvpSubmission[]> {
+  if (!appsScriptUrl || !isValidAppsScriptUrl(appsScriptUrl)) return [];
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 5000);
+  try {
+    const sep = appsScriptUrl.includes("?") ? "&" : "?";
+    const res = await fetch(`${appsScriptUrl}${sep}action=getRsvps`, {
+      method: "GET",
+      signal: controller.signal,
+      redirect: "follow",
+      cache: "no-store",
+    });
+    if (!res.ok) return [];
+    const data = (await res.json()) as { success?: boolean; rsvps?: RsvpSubmission[] };
+    if (data?.success && Array.isArray(data.rsvps)) {
+      return data.rsvps.reverse();
+    }
+    return [];
+  } catch {
+    return [];
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function getMergedCustomEvents(): Promise<AdminEvent[]> {
+  const store = readAdminStore();
+  const sheetEvents = await fetchSheetEvents(store.config.appsScriptUrl);
+  if (sheetEvents.length === 0) return store.events;
+
+  const map = new Map<string, AdminEvent>();
+  for (const e of store.events) map.set(e.id, e);
+  for (const e of sheetEvents) {
+    if (e && e.id) map.set(e.id, e);
+  }
+  return Array.from(map.values());
+}
+
+/**
+ * Merge custom/sheet events with static events for public rendering.
+ * Strips private `sheetUrl` and orders upcoming events first, then by date descending.
+ */
+export async function getMergedPublicEvents(): Promise<AdminEvent[]> {
+  const customEvents = await getMergedCustomEvents();
+  const staticEvents = getAllEvents();
+  const customMap = new Map(customEvents.map((e) => [e.id, e]));
+
+  const merged: AdminEvent[] = [
+    ...customEvents.map(({ sheetUrl: _s, ...rest }) => rest),
+    ...staticEvents.filter((e) => !customMap.has(e.id)),
+  ];
+
+  merged.sort((a, b) => {
+    if (a.status !== b.status) {
+      return a.status === "upcoming" ? -1 : 1;
+    }
+    const ta = new Date(a.date).getTime() || 0;
+    const tb = new Date(b.date).getTime() || 0;
+    return tb - ta;
+  });
+
+  return merged;
+}
+
+export async function getMergedRsvps(): Promise<RsvpSubmission[]> {
+  const store = readAdminStore();
+  const sheetRsvps = await fetchSheetRsvps(store.config.appsScriptUrl);
+  if (sheetRsvps.length === 0) return store.rsvps;
+
+  const map = new Map<string, RsvpSubmission>();
+  for (const r of store.rsvps) map.set(r.ticketId, r);
+  for (const r of sheetRsvps) {
+    if (r && r.ticketId) map.set(r.ticketId, r);
+  }
+  return Array.from(map.values());
 }
 
 export function upsertCustomEvent(event: AdminEvent): AdminEvent[] {
