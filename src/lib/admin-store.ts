@@ -149,7 +149,7 @@ export async function syncToGoogleSheet(
 export async function fetchSheetEvents(appsScriptUrl: string): Promise<AdminEvent[]> {
   if (!appsScriptUrl || !isValidAppsScriptUrl(appsScriptUrl)) return [];
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 5000);
+  const timer = setTimeout(() => controller.abort(), 10000);
   try {
     const sep = appsScriptUrl.includes("?") ? "&" : "?";
     const res = await fetch(`${appsScriptUrl}${sep}action=getEvents`, {
@@ -174,7 +174,7 @@ export async function fetchSheetEvents(appsScriptUrl: string): Promise<AdminEven
 export async function fetchSheetRsvps(appsScriptUrl: string): Promise<RsvpSubmission[]> {
   if (!appsScriptUrl || !isValidAppsScriptUrl(appsScriptUrl)) return [];
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 5000);
+  const timer = setTimeout(() => controller.abort(), 10000);
   try {
     const sep = appsScriptUrl.includes("?") ? "&" : "?";
     const res = await fetch(`${appsScriptUrl}${sep}action=getRsvps`, {
