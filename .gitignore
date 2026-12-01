@@ -67,6 +67,9 @@ Thumbs.db
 [Dd]esktop.ini
 ehthumbs.db
 
+# Local Admin Store (contains private Apps Script URL & local test RSVPs)
+src/data/admin-store.json
+
 # Local AI agent skills (not needed in repo)
 .agents/skills/unslop/
 

@@ -19,11 +19,13 @@ import {
   XCircle,
 } from "lucide-react";
 import { DetailedEvent, DIRECT_EVENT_RSVP_URL } from "@/data/all-events";
+import { AdminEvent } from "@/lib/admin-types";
 import { EventCardBanner } from "@/components/sections/events";
+import { StudentRsvpFlow } from "@/components/sections/student-rsvp-flow";
 import { GridBackground } from "@/components/ui/grid-background";
 
 interface EventDetailViewProps {
-  event: DetailedEvent;
+  event: AdminEvent;
 }
 
 type TabKey = "about" | "highlights" | "prerequisites" | "venue";
@@ -436,6 +438,13 @@ export function EventDetailView({ event }: EventDetailViewProps) {
             </div>
           </div>
         </div>
+
+        {/* Inline Student RSVP Form & QR Pass for Custom Admin Events */}
+        {event.isCustom && event.rsvpEnabled && !isRsvpClosed && (
+          <div id="rsvp-form" className="pt-2">
+            <StudentRsvpFlow event={event} />
+          </div>
+        )}
       </div>
     </main>
   );

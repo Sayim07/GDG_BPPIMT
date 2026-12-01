@@ -49,13 +49,16 @@ interface RateLimitEntry {
 const rateLimitMap = new Map<string, RateLimitEntry>();
 
 function getClientIp(request: Request): string {
-  const forwarded = request.headers.get("x-forwarded-for");
-  if (forwarded) {
-    const firstIp = forwarded.split(",")[0].trim();
-    if (firstIp) return firstIp;
-  }
+  const vercelIp = request.headers.get("x-vercel-forwarded-for");
+  if (vercelIp) return vercelIp.split(",").pop()?.trim() || "127.0.0.1";
   const realIp = request.headers.get("x-real-ip");
   if (realIp) return realIp.trim();
+  const forwarded = request.headers.get("x-forwarded-for");
+  if (forwarded) {
+    // Use rightmost proxy-appended IP rather than client-controlled leftmost value
+    const lastIp = forwarded.split(",").pop()?.trim();
+    if (lastIp) return lastIp;
+  }
   return "127.0.0.1";
 }
 

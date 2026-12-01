@@ -1,0 +1,545 @@
+"use client";
+
+import React, { useMemo, useState } from "react";
+import {
+  Calendar,
+  Clock,
+  MapPin,
+  CheckCircle2,
+  Download,
+  QrCode,
+  Eye,
+  Trash2,
+  ArrowRight,
+  AlertCircle,
+  Loader2,
+  UserCheck,
+} from "lucide-react";
+import {
+  AdminEvent,
+  DEFAULT_RSVP_FIELDS,
+  RsvpSubmission,
+} from "@/lib/admin-types";
+import { EventCardBanner } from "@/components/sections/events";
+import { generateQrMatrix, qrMatrixToSvg } from "@/lib/qr-code";
+
+interface StudentRsvpFlowProps {
+  event: AdminEvent;
+  isPreviewMode?: boolean;
+  onTestRsvpCreated?: (rsvp: RsvpSubmission) => void;
+  onDeleteTestRsvp?: (ticketId: string) => Promise<void>;
+}
+
+export function StudentRsvpFlow({
+  event,
+  isPreviewMode = false,
+  onTestRsvpCreated,
+  onDeleteTestRsvp,
+}: StudentRsvpFlowProps) {
+  const fields = useMemo(
+    () =>
+      event.rsvpFields && event.rsvpFields.length > 0
+        ? event.rsvpFields
+        : DEFAULT_RSVP_FIELDS,
+    [event.rsvpFields]
+  );
+
+  const [responses, setResponses] = useState<Record<string, string | boolean>>(() => {
+    const init: Record<string, string | boolean> = {};
+    for (const f of fields) {
+      init[f.id] = f.type === "checkbox" ? false : "";
+    }
+    return init;
+  });
+
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [submittedRsvp, setSubmittedRsvp] = useState<RsvpSubmission | null>(null);
+  const [sheetSynced, setSheetSynced] = useState(false);
+  const [deletingTest, setDeletingTest] = useState(false);
+
+  const qrSvgDataUrl = useMemo(() => {
+    if (!submittedRsvp) return "";
+    const payload = JSON.stringify({
+      ticketId: submittedRsvp.ticketId,
+      eventId: submittedRsvp.eventId,
+      name: submittedRsvp.name,
+    });
+    const matrix = generateQrMatrix(payload);
+    const svg = qrMatrixToSvg(matrix, "#111827", "#FFFFFF");
+    return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+  }, [submittedRsvp]);
+
+  const handleFieldChange = (id: string, value: string | boolean) => {
+    setResponses((prev) => ({ ...prev, [id]: value }));
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+
+    // Client-side required check
+    for (const field of fields) {
+      const val = responses[field.id];
+      if (field.required) {
+        if (field.type === "checkbox" && !val) {
+          setErrorMsg(`Please check "${field.label}" to continue.`);
+          return;
+        }
+        if (typeof val !== "boolean" && !String(val || "").trim()) {
+          setErrorMsg(`"${field.label}" is required.`);
+          return;
+        }
+      }
+    }
+
+    const nameField =
+      fields.find((f) => f.id === "full_name" || f.label.toLowerCase().includes("name")) ||
+      fields[0];
+    const emailField =
+      fields.find((f) => f.type === "email" || f.label.toLowerCase().includes("email"));
+
+    const nameVal = String(responses[nameField?.id || "full_name"] || "Student").trim();
+    const emailVal = String(responses[emailField?.id || "email"] || "").trim();
+
+    if (!emailVal || !emailVal.includes("@")) {
+      setErrorMsg("Please provide a valid email address.");
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/rsvp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          eventId: event.id,
+          eventTitle: event.title,
+          name: nameVal,
+          email: emailVal,
+          responses,
+          isTest: isPreviewMode,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        setErrorMsg(data.message || "Could not submit RSVP. Please try again.");
+        return;
+      }
+      setSubmittedRsvp(data.rsvp);
+      setSheetSynced(Boolean(data.sheetSynced));
+      onTestRsvpCreated?.(data.rsvp);
+    } catch {
+      setErrorMsg("Network error submitting RSVP. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleDownloadTicketPng = () => {
+    if (!submittedRsvp) return;
+    const canvas = document.createElement("canvas");
+    canvas.width = 900;
+    canvas.height = 1120;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    // Background
+    ctx.fillStyle = "#FFFDF7";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Outer neo-brutalist border
+    ctx.strokeStyle = "#000000";
+    ctx.lineWidth = 8;
+    ctx.strokeRect(24, 24, canvas.width - 48, canvas.height - 48);
+
+    // Google 4-color top bar
+    const colors = ["#4285F4", "#EA4335", "#FBBC04", "#34A853"];
+    const barW = (canvas.width - 56) / 4;
+    colors.forEach((c, i) => {
+      ctx.fillStyle = c;
+      ctx.fillRect(28 + i * barW, 28, barW, 14);
+    });
+
+    // Header text
+    ctx.fillStyle = "#111827";
+    ctx.font = "bold 26px system-ui, sans-serif";
+    ctx.fillText("GDG ON CAMPUS • BPPIMT", 60, 100);
+
+    ctx.fillStyle = "#1967D2";
+    ctx.font = "bold 20px monospace";
+    ctx.fillText("OFFICIAL EVENT ENTRY PASS", 60, 134);
+
+    // Event Title
+    ctx.fillStyle = "#000000";
+    ctx.font = "bold 36px system-ui, sans-serif";
+    const titleWords = event.title.split(" ");
+    let line = "";
+    let y = 200;
+    for (const w of titleWords) {
+      const test = line ? `${line} ${w}` : w;
+      if (ctx.measureText(test).width > 770) {
+        ctx.fillText(line, 60, y);
+        line = w;
+        y += 44;
+      } else {
+        line = test;
+      }
+    }
+    if (line) ctx.fillText(line, 60, y);
+
+    // Meta row
+    y += 46;
+    ctx.fillStyle = "#4B5563";
+    ctx.font = "600 22px system-ui, sans-serif";
+    ctx.fillText(`Date: ${event.displayDate}  •  ${event.time || "TBA"}`, 60, y);
+    y += 34;
+    ctx.fillText(`Venue: ${event.location}`, 60, y);
+
+    // Attendee Box
+    y += 44;
+    ctx.fillStyle = "#E8F0FE";
+    ctx.fillRect(60, y, 780, 130);
+    ctx.strokeStyle = "#000000";
+    ctx.lineWidth = 4;
+    ctx.strokeRect(60, y, 780, 130);
+
+    ctx.fillStyle = "#1967D2";
+    ctx.font = "bold 18px monospace";
+    ctx.fillText("ATTENDEE", 86, y + 40);
+    ctx.fillStyle = "#000000";
+    ctx.font = "bold 34px system-ui, sans-serif";
+    ctx.fillText(submittedRsvp.name, 86, y + 84);
+    ctx.fillStyle = "#374151";
+    ctx.font = "500 20px monospace";
+    ctx.fillText(submittedRsvp.email, 86, y + 114);
+
+    // QR Code Matrix drawn crisp directly on canvas
+    const payload = JSON.stringify({
+      ticketId: submittedRsvp.ticketId,
+      eventId: submittedRsvp.eventId,
+      name: submittedRsvp.name,
+    });
+    const matrix = generateQrMatrix(payload);
+    const qrSize = 360;
+    const cell = Math.floor(qrSize / (matrix.length + 4));
+    const actualQr = cell * (matrix.length + 4);
+    const qrX = Math.floor((canvas.width - actualQr) / 2);
+    const qrY = y + 170;
+
+    ctx.fillStyle = "#FFFFFF";
+    ctx.fillRect(qrX, qrY, actualQr, actualQr);
+    ctx.strokeStyle = "#000000";
+    ctx.lineWidth = 4;
+    ctx.strokeRect(qrX, qrY, actualQr, actualQr);
+
+    ctx.fillStyle = "#000000";
+    for (let r = 0; r < matrix.length; r++) {
+      for (let c = 0; c < matrix.length; c++) {
+        if (matrix[r][c]) {
+          ctx.fillRect(qrX + (c + 2) * cell, qrY + (r + 2) * cell, cell, cell);
+        }
+      }
+    }
+
+    // Ticket ID Footer
+    ctx.fillStyle = "#000000";
+    ctx.font = "bold 28px monospace";
+    const idText = submittedRsvp.ticketId;
+    const idWidth = ctx.measureText(idText).width;
+    ctx.fillText(idText, (canvas.width - idWidth) / 2, qrY + actualQr + 52);
+
+    ctx.fillStyle = "#6B7280";
+    ctx.font = "500 18px system-ui, sans-serif";
+    const note = "Present this QR at the venue check-in desk to mark your attendance.";
+    const noteW = ctx.measureText(note).width;
+    ctx.fillText(note, (canvas.width - noteW) / 2, qrY + actualQr + 88);
+
+    const link = document.createElement("a");
+    link.download = `GDG_Pass_${submittedRsvp.ticketId}.png`;
+    link.href = canvas.toDataURL("image/png");
+    link.click();
+  };
+
+  const handleRemoveTest = async () => {
+    if (!submittedRsvp || !onDeleteTestRsvp) return;
+    setDeletingTest(true);
+    try {
+      await onDeleteTestRsvp(submittedRsvp.ticketId);
+      setSubmittedRsvp(null);
+    } finally {
+      setDeletingTest(false);
+    }
+  };
+
+  return (
+    <div className="space-y-5">
+      {/* Preview Mode Banner */}
+      {isPreviewMode && (
+        <div className="p-3.5 sm:p-4 rounded-xl border border-blue-200 dark:border-blue-800/60 bg-blue-50/80 dark:bg-blue-950/30 text-blue-900 dark:text-blue-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-2 text-xs sm:text-sm font-medium">
+            <Eye className="w-4 h-4 text-[#1a73e8] dark:text-[#8ab4f8] flex-shrink-0" />
+            <span>
+              Student preview mode — test the event page, RSVP form, and QR pass
+            </span>
+          </div>
+          {submittedRsvp && onDeleteTestRsvp && (
+            <button
+              type="button"
+              onClick={handleRemoveTest}
+              disabled={deletingTest}
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-red-300 dark:border-red-800 bg-white dark:bg-zinc-900 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 text-xs font-medium transition-colors cursor-pointer disabled:opacity-60"
+            >
+              {deletingTest ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Trash2 className="w-3.5 h-3.5" />
+              )}
+              <span>Delete test entry from sheet</span>
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Event Preview Card */}
+      <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-sm overflow-hidden">
+        {/* Thumbnail / Banner */}
+        {event.thumbnailUrl ? (
+          <div className="relative w-full h-48 sm:h-64 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-800 overflow-hidden">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={event.thumbnailUrl}
+              alt={event.title}
+              className="w-full h-full object-cover"
+            />
+          </div>
+        ) : (
+          <EventCardBanner event={event} idx={0} isFeatured size="lg" />
+        )}
+
+        <div className="p-4 sm:p-6 space-y-4">
+          <div className="flex flex-wrap items-center gap-2">
+            {event.tag && (
+              <span className="px-2.5 py-0.5 rounded-md text-xs font-medium bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border border-zinc-200 dark:border-zinc-700">
+                {event.tag}
+              </span>
+            )}
+            <span
+              className={`px-2.5 py-0.5 rounded-md text-xs font-medium border ${
+                event.rsvpClosed
+                  ? "bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-700"
+                  : "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60"
+              }`}
+            >
+              {event.rsvpClosed ? "RSVP closed" : "RSVP open"}
+            </span>
+          </div>
+
+          <h2 className="font-heading text-xl sm:text-2xl font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight">
+            {event.title}
+          </h2>
+
+          <p className="text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed">
+            {event.shortDescription}
+          </p>
+
+          {/* Info Grid */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
+            <div className="p-3 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-800/40 flex items-center gap-2.5">
+              <Calendar className="w-4 h-4 text-zinc-500 flex-shrink-0" />
+              <span className="text-xs font-medium text-zinc-800 dark:text-zinc-200">
+                {event.displayDate}
+              </span>
+            </div>
+            <div className="p-3 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-800/40 flex items-center gap-2.5">
+              <Clock className="w-4 h-4 text-zinc-500 flex-shrink-0" />
+              <span className="text-xs font-medium text-zinc-800 dark:text-zinc-200">
+                {event.time || "TBA"}
+              </span>
+            </div>
+            <div className="p-3 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-800/40 flex items-center gap-2.5">
+              <MapPin className="w-4 h-4 text-zinc-500 flex-shrink-0" />
+              <span className="text-xs font-medium text-zinc-800 dark:text-zinc-200 truncate">
+                {event.location}
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Either Generated QR Pass OR Dynamic RSVP Form */}
+      {submittedRsvp ? (
+        <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 sm:p-7 shadow-sm space-y-5 text-center">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60 text-xs font-medium">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+            <span>RSVP confirmed — entry pass ready</span>
+          </div>
+
+          <div className="space-y-1">
+            <h3 className="font-heading text-xl sm:text-2xl font-semibold text-zinc-900 dark:text-zinc-50">
+              {submittedRsvp.name}
+            </h3>
+            <p className="text-xs sm:text-sm font-mono text-zinc-600 dark:text-zinc-400">
+              Ticket ID:{" "}
+              <span className="font-semibold text-[#1a73e8] dark:text-[#8ab4f8]">
+                {submittedRsvp.ticketId}
+              </span>
+            </p>
+            {sheetSynced && (
+              <p className="text-xs text-emerald-600 dark:text-emerald-400">
+                Synced to Google Sheets automatically
+              </p>
+            )}
+          </div>
+
+          {/* Crisp QR Code */}
+          <div className="inline-block p-3 bg-white rounded-xl border border-zinc-200 shadow-xs">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={qrSvgDataUrl}
+              alt={`QR Pass for ${submittedRsvp.ticketId}`}
+              className="w-48 h-48 sm:w-56 sm:h-56"
+            />
+          </div>
+
+          <p className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 max-w-md mx-auto">
+            Show this QR code at the venue check-in desk. Organizers will scan it to mark your attendance for your certificate.
+          </p>
+
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-1">
+            <button
+              type="button"
+              onClick={handleDownloadTicketPng}
+              className="w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-[#1a73e8] hover:bg-[#1557b0] text-white text-sm font-medium transition-colors cursor-pointer"
+            >
+              <Download className="w-4 h-4" />
+              <span>Download QR pass (PNG)</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setSubmittedRsvp(null)}
+              className="w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-700 text-sm font-medium transition-colors cursor-pointer"
+            >
+              <QrCode className="w-4 h-4" />
+              <span>Register another</span>
+            </button>
+          </div>
+        </div>
+      ) : event.rsvpClosed ? (
+        <div className="p-6 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/60 text-center space-y-1.5">
+          <p className="font-heading font-semibold text-base text-zinc-900 dark:text-zinc-100">
+            Registrations are currently closed for this event
+          </p>
+          <p className="text-xs text-zinc-500 dark:text-zinc-400">
+            Turn on &quot;RSVP Open&quot; in the Events tab to accept or test registrations.
+          </p>
+        </div>
+      ) : (
+        <form
+          onSubmit={handleSubmit}
+          className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4 sm:p-6 shadow-sm space-y-4"
+        >
+          <div className="border-b border-zinc-200 dark:border-zinc-800 pb-3">
+            <h3 className="font-heading text-lg font-semibold text-zinc-900 dark:text-zinc-50 flex items-center gap-2">
+              <UserCheck className="w-4 h-4 text-[#1a73e8] dark:text-[#8ab4f8]" />
+              <span>Event registration form</span>
+            </h3>
+            <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+              Fill your details to receive your QR entry pass
+            </p>
+          </div>
+
+          {errorMsg && (
+            <div className="p-3 rounded-lg border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/30 text-red-700 dark:text-red-300 text-xs sm:text-sm flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 flex-shrink-0" />
+              <span>{errorMsg}</span>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {fields.map((field) => {
+              const isWide = field.type === "textarea" || field.type === "checkbox";
+              const val = responses[field.id];
+
+              return (
+                <div key={field.id} className={isWide ? "sm:col-span-2" : ""}>
+                  {field.type === "checkbox" ? (
+                    <label className="flex items-center gap-3 p-3 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800/40 cursor-pointer min-h-[44px]">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(val)}
+                        onChange={(e) => handleFieldChange(field.id, e.target.checked)}
+                        className="w-4 h-4 accent-[#1a73e8]"
+                      />
+                      <span className="text-xs sm:text-sm font-medium text-zinc-800 dark:text-zinc-200">
+                        {field.label} {field.required && <span className="text-red-500">*</span>}
+                      </span>
+                    </label>
+                  ) : (
+                    <div className="space-y-1.5">
+                      <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                        {field.label} {field.required && <span className="text-red-500">*</span>}
+                      </label>
+                      {field.type === "select" ? (
+                        <select
+                          value={String(val || "")}
+                          onChange={(e) => handleFieldChange(field.id, e.target.value)}
+                          required={field.required}
+                          className="w-full min-h-[44px] px-3 py-2 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-[#1a73e8]"
+                        >
+                          <option value="">Select {field.label}</option>
+                          {(field.options || []).map((opt) => (
+                            <option key={opt} value={opt}>
+                              {opt}
+                            </option>
+                          ))}
+                        </select>
+                      ) : field.type === "textarea" ? (
+                        <textarea
+                          rows={3}
+                          value={String(val || "")}
+                          onChange={(e) => handleFieldChange(field.id, e.target.value)}
+                          placeholder={field.placeholder || ""}
+                          required={field.required}
+                          className="w-full px-3 py-2 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-[#1a73e8]"
+                        />
+                      ) : (
+                        <input
+                          type={field.type}
+                          value={String(val || "")}
+                          onChange={(e) => handleFieldChange(field.id, e.target.value)}
+                          placeholder={field.placeholder || ""}
+                          required={field.required}
+                          className="w-full min-h-[44px] px-3 py-2 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-[#1a73e8]"
+                        />
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          <button
+            type="submit"
+            disabled={submitting}
+            className="w-full min-h-[46px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-[#1a73e8] hover:bg-[#1557b0] text-white text-sm font-medium transition-colors cursor-pointer disabled:opacity-60"
+          >
+            {submitting ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" />
+                <span>Generating QR pass...</span>
+              </>
+            ) : (
+              <>
+                <span>Submit RSVP &amp; get QR pass</span>
+                <ArrowRight className="w-4 h-4" />
+              </>
+            )}
+          </button>
+        </form>
+      )}
+    </div>
+  );
+}
