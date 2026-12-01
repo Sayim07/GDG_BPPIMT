@@ -75,7 +75,7 @@ export function SocialSection() {
         "Leadership spotlights, event announcements, speaker profiles, industry mentorship, and official chapter milestones.",
       href:
         chapter.socials?.linkedin ||
-        "https://in.linkedin.com/company/gdgbppimt",
+        "https://www.linkedin.com/company/gdgbppimt/",
       icon: Linkedin,
       accentColor: "#0A66C2",
       badge: "Professional",
@@ -127,21 +127,6 @@ export function SocialSection() {
       characterImage: "/images/characters/instagram.png",
       ctaText: "Follow Us"
     },
-    {
-      name: "X (Twitter)",
-      tagline: "Tech Announcements & Threads",
-      handle: "@gdg_bppimt",
-      description:
-        "Live event coverage, Google developer announcements, keynote reactions, technology threads, and tech ecosystem news.",
-      href:
-        chapter.socials?.twitter ||
-        "https://x.com/gdg_bppimt",
-      icon: Twitter,
-      accentColor: "#1DA1F2",
-      badge: "Live Updates",
-      characterImage: "/images/characters/twitter.png",
-      ctaText: "Follow on X"
-    }
   ];
 
   return (
