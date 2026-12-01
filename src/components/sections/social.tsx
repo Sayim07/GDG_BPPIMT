@@ -57,8 +57,6 @@ export function SocialSection() {
       description:
         "RSVP to upcoming events, join hands-on workshops, earn certificates, and connect directly with fellow student builders.",
       href:
-        chapter.communityUrl ||
-        chapter.socials?.community ||
         "https://gdg.community.dev/gdg-on-campus-b-p-poddar-institute-of-management-and-technology-kolkata-india/",
       icon: Globe,
       accentColor: "#4285F4",
