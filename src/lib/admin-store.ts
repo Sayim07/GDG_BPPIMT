@@ -27,9 +27,9 @@ function cloneStore(data: AdminStoreData): AdminStoreData {
     rsvps: Array.isArray(data.rsvps) ? [...data.rsvps] : [],
     config: {
       appsScriptUrl:
-        data.config?.appsScriptUrl || process.env.GOOGLE_APPS_SCRIPT_URL || "",
+        process.env.GOOGLE_APPS_SCRIPT_URL || data.config?.appsScriptUrl || "",
       googleSheetUrl:
-        data.config?.googleSheetUrl || process.env.GOOGLE_SHEET_URL || "",
+        process.env.GOOGLE_SHEET_URL || data.config?.googleSheetUrl || "",
     },
   };
 }
