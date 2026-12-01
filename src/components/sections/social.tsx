@@ -69,12 +69,12 @@ export function SocialSection() {
     {
       name: "LinkedIn",
       tagline: "Career, Mentorship & Highlights",
-      handle: "gdg-bppimt",
+      handle: "gdgbppimt",
       description:
         "Leadership spotlights, event announcements, speaker profiles, industry mentorship, and official chapter milestones.",
       href:
         chapter.socials?.linkedin ||
-        "https://www.linkedin.com/company/gdg-bppimt/", // Verify exact slug on LinkedIn & chapter.json
+        "https://www.linkedin.com/company/gdgbppimt/", // Verify exact slug on LinkedIn & chapter.json
       icon: Linkedin,
       accentColor: "#0A66C2",
       badge: "Professional",
