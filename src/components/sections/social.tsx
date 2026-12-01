@@ -57,6 +57,8 @@ export function SocialSection() {
       description:
         "RSVP to upcoming events, join hands-on workshops, earn certificates, and connect directly with fellow student builders.",
       href:
+        chapter.communityUrl ||
+        chapter.socials?.community ||
         "https://gdg.community.dev/gdg-on-campus-b-p-poddar-institute-of-management-and-technology-kolkata-india/",
       icon: Globe,
       accentColor: "#4285F4",
@@ -70,7 +72,9 @@ export function SocialSection() {
       handle: "gdgbppimt",
       description:
         "Leadership spotlights, event announcements, speaker profiles, industry mentorship, and official chapter milestones.",
-      href: "https://www.linkedin.com/company/gdgbppimt/", // Verify exact slug on LinkedIn & chapter.json
+      href:
+        chapter.socials?.linkedin ||
+        "https://www.linkedin.com/company/gdgbppimt/",
       icon: Linkedin,
       accentColor: "#0A66C2",
       badge: "Professional",
@@ -83,7 +87,9 @@ export function SocialSection() {
       handle: "Sayim07 / GDG_BPPIMT",
       description:
         "Official repository of website, community open-source starter templates, hackathon codebases, and student pull requests.",
-      href: "https://github.com/Sayim07/GDG_BPPIMT",
+      href:
+        chapter.socials?.github ||
+        "https://github.com/Sayim07/GDG_BPPIMT",
       icon: Github,
       accentColor: isDark ? "#E6EDF3" : "#24292F",
       badge: "Open Source",
@@ -96,11 +102,13 @@ export function SocialSection() {
       handle: "@bppimtofficial",
       description:
         "Official college updates, event photo galleries, community announcements, and live session broadcasts.",
-      href: "https://www.facebook.com/bppimtofficial/",
+      href:
+        chapter.socials?.facebook ||
+        "https://www.facebook.com/bppimtofficial/",
       icon: Facebook,
       accentColor: "#1877F2",
       badge: "Official Page",
-      characterImage: "/images/characters/facebook.png",
+      characterImage: "/images/characters/gdg-boy.png",
       ctaText: "Follow Page"
     },
     {
@@ -109,7 +117,9 @@ export function SocialSection() {
       handle: "@gdg.bppimt",
       description:
         "Event recap reels, behind-the-scenes organizer culture, tech memes, countdown stories, and community visual highlights.",
-      href: "https://www.instagram.com/gdg.bppimt/", // Verify exact handle in chapter.json
+      href:
+        chapter.socials?.instagram ||
+        "https://www.instagram.com/gdg.bppimt/",
       icon: Instagram,
       accentColor: "#E4405F",
       badge: "Visuals & Reels",

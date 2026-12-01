@@ -15,6 +15,7 @@ export interface ChapterConfig {
     whatsapp?: string;
     linkedin?: string;
     github?: string;
+    facebook?: string;
     instagram?: string;
     twitter?: string;
   };
