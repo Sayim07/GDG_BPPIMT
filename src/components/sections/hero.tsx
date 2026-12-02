@@ -533,7 +533,7 @@ export function Hero() {
   return (
     <div
       ref={heroContainerRef}
-      className="relative w-full min-h-[calc(100dvh-4rem)] flex flex-col justify-between bg-surface-page border-b border-border-subtle overflow-hidden"
+      className="relative w-full min-h-screen flex flex-col justify-between bg-surface-page border-b border-border-subtle overflow-hidden"
     >
       {/* Keyframe Styles for Floating Icons & Mascot */}
       <style jsx global>{`
@@ -635,8 +635,8 @@ export function Hero() {
             <div className="absolute left-4 sm:left-6 -bottom-1.5 w-3 h-3 bg-white dark:bg-zinc-900 border-r border-b border-red-500/30 rotate-45" />
           </div>
 
-          {/* Parachute Mascot Image — larger on mobile (w-24), desktop unchanged */}
-          <div className="w-24 sm:w-28 md:w-36 lg:w-44 xl:w-48 filter drop-shadow-[0_8px_16px_rgba(0,0,0,0.15)] sm:filter sm:drop-shadow-[0_12px_24px_rgba(0,0,0,0.22)] transition-transform duration-300 ease-out hover:scale-105 active:scale-95">
+          {/* Parachute Mascot Image */}
+          <div className="w-36 sm:w-39 md:w-36 lg:w-44 xl:w-48 filter drop-shadow-[0_8px_16px_rgba(0,0,0,0.15)] sm:filter sm:drop-shadow-[0_12px_24px_rgba(0,0,0,0.22)] transition-transform duration-300 ease-out hover:scale-105 active:scale-95">
             <Image
               src="/images/gdg-parachute-female.png"
               alt="Google Developer Groups On Campus BPPIMT Female Parachute Mascot"
@@ -686,7 +686,7 @@ export function Hero() {
           </div>
 
           {/* Parachute Mascot Image — larger on mobile (w-24), desktop unchanged */}
-          <div className="w-24 sm:w-28 md:w-36 lg:w-44 xl:w-48 filter drop-shadow-[0_8px_16px_rgba(0,0,0,0.15)] sm:filter sm:drop-shadow-[0_12px_24px_rgba(0,0,0,0.22)] transition-transform duration-300 ease-out hover:scale-105 active:scale-95">
+          <div className="w-36 sm:w-29 md:w-36 lg:w-44 xl:w-48 filter drop-shadow-[0_8px_16px_rgba(0,0,0,0.15)] sm:filter sm:drop-shadow-[0_12px_24px_rgba(0,0,0,0.22)] transition-transform duration-300 ease-out hover:scale-105 active:scale-95">
             <Image
               src="/images/gdg-parachute-male.png"
               alt="Google Developer Groups On Campus BPPIMT Male Parachute Mascot"
@@ -714,7 +714,7 @@ export function Hero() {
       />
 
       {/* Main Centered Hero Content */}
-      <section className="relative z-10 w-full flex-1 flex flex-col items-center justify-center -mt-10 sm:mt-0 pt-1 pb-2 sm:py-12 md:py-16 px-4 sm:px-6 lg:px-8">
+      <section className="relative z-10 w-full flex-1 flex flex-col items-center justify-center -mt-60 sm:mt-0 pt-1 pb-2 sm:py-12 md:py-16 px-4 sm:px-6 lg:px-8">
         <div className="w-full max-w-6xl mx-auto flex flex-col items-center text-center">
           {/* Headline - Unified StrokeText Animation Optimized for Mobile & Desktop */}
           {chapter.headline && (
