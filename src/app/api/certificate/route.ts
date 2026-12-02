@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import attendeesData from "@/data/attendees.json";
+import { getMergedPublicEvents } from "@/lib/admin-store";
+import { getDb } from "@/lib/mongodb";
 
 export interface AttendeeRecord {
   id: string;
@@ -171,7 +173,19 @@ export async function POST(request: Request) {
     }
 
     const normalizedQuery = normalizeText(rawQuery);
-    const records = attendeesData as AttendeeRecord[];
+    let mongoCerts: AttendeeRecord[] = [];
+    if (process.env.MONGODB_URI) {
+      try {
+        const db = await getDb();
+        mongoCerts = await db
+          .collection<AttendeeRecord>("certificates")
+          .find({}, { projection: { _id: 0 } })
+          .toArray();
+      } catch {
+        // Fallback to static attendeesData if MongoDB is unavailable
+      }
+    }
+    const records = [...mongoCerts, ...(attendeesData as AttendeeRecord[])];
 
     // If no records in database
     if (!records || records.length === 0) {
@@ -247,6 +261,25 @@ export async function POST(request: Request) {
       });
     }
 
+    const resolvedEventId = match.eventId || "gdg-bppimt-mc349m";
+    try {
+      const publicEvents = await getMergedPublicEvents();
+      const matchedEvent = publicEvents.find((e) => e.id === resolvedEventId);
+      if (matchedEvent && matchedEvent.certificateAvailable === false) {
+        return NextResponse.json(
+          {
+            success: false,
+            code: "CERT_CLOSED",
+            message:
+              "Certificates for this event are currently closed by the organizers.",
+          },
+          { status: 403 }
+        );
+      }
+    } catch {
+      // Ignore event lookup failure
+    }
+
     // 3. PII Protection (Check 6.4 & 12):
     // Only return clear email if user proved knowledge by searching with that email.
     // Otherwise mask email to prevent student directory scraping.
@@ -257,6 +290,7 @@ export async function POST(request: Request) {
       success: true,
       certificate: {
         certId: match.id || `GDG-BPPIMT-2026-${Math.floor(1000 + Math.random() * 9000)}`,
+        eventId: resolvedEventId,
         name: match.name,
         email: safeEmail,
         dept: match.dept || "",

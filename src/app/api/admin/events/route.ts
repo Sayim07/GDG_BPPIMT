@@ -120,8 +120,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, message: "eventId is required" }, { status: 400 });
     }
     const store = readAdminStore();
-    const customEvents = await getMergedCustomEvents();
-    const existingCustom = customEvents.find((e) => e.id === eventId);
+    const existingCustom = store.events.find((e) => e.id === eventId);
     const existingStatic = ALL_EVENTS.find((e) => e.id === eventId);
     const base = existingCustom || existingStatic;
     if (!base) {
@@ -135,7 +134,35 @@ export async function POST(request: Request) {
       isCustom: Boolean(existingCustom?.isCustom),
     };
     const events = upsertCustomEvent(updated);
-    await syncToGoogleSheet(store.config.appsScriptUrl, {
+    void syncToGoogleSheet(store.config.appsScriptUrl, {
+      action: "saveEvent",
+      event: updated,
+    });
+    return NextResponse.json({ success: true, event: updated, events });
+  }
+
+  // Quick toggle Certificate Open / Closed for any event (custom or static)
+  if (body.action === "toggleCert") {
+    const eventId = typeof body.eventId === "string" ? body.eventId.trim() : "";
+    const certOpen = Boolean(body.certOpen);
+    if (!eventId) {
+      return NextResponse.json({ success: false, message: "eventId is required" }, { status: 400 });
+    }
+    const store = readAdminStore();
+    const existingCustom = store.events.find((e) => e.id === eventId);
+    const existingStatic = ALL_EVENTS.find((e) => e.id === eventId);
+    const base = existingCustom || existingStatic;
+    if (!base) {
+      return NextResponse.json({ success: false, message: "Event not found" }, { status: 404 });
+    }
+    const updated: AdminEvent = {
+      ...base,
+      rsvpFields: existingCustom?.rsvpFields || DEFAULT_RSVP_FIELDS,
+      certificateAvailable: certOpen,
+      isCustom: Boolean(existingCustom?.isCustom),
+    };
+    const events = upsertCustomEvent(updated);
+    void syncToGoogleSheet(store.config.appsScriptUrl, {
       action: "saveEvent",
       event: updated,
     });
@@ -251,6 +278,7 @@ export async function POST(request: Request) {
     createdBy: session.name,
     createdAt: rawEvent.createdAt || new Date().toISOString(),
     isCustom: true,
+    deleteLocked: Boolean(rawEvent.deleteLocked),
   };
 
   const events = upsertCustomEvent(eventToSave);

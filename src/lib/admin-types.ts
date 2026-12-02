@@ -28,6 +28,7 @@ export interface AdminEvent extends DetailedEvent {
   createdBy?: string;
   createdAt?: string;
   isCustom?: boolean;
+  deleteLocked?: boolean;
 }
 
 export interface RsvpSubmission {

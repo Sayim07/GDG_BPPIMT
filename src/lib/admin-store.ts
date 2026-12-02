@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { getAllEvents } from "@/data/all-events";
+import { ALL_EVENTS, getAllEvents, getEventEffectiveStatus } from "@/data/all-events";
 import {
   AdminConfig,
   AdminEvent,
@@ -197,10 +197,36 @@ export async function fetchSheetRsvps(appsScriptUrl: string): Promise<RsvpSubmis
   }
 }
 
+function mergeEventRecord(
+  base: AdminEvent | undefined,
+  incoming: Partial<AdminEvent> & { id: string }
+): AdminEvent {
+  const staticFallback = ALL_EVENTS.find((e) => e.id === incoming.id);
+  const anchor = base || staticFallback;
+  if (!anchor) {
+    return incoming as AdminEvent;
+  }
+  const merged: Record<string, unknown> = { ...anchor };
+  for (const [key, val] of Object.entries(incoming)) {
+    if (val !== undefined && val !== null) {
+      if (typeof val === "string" && val.trim() === "" && key !== "thumbnailUrl") {
+        continue;
+      }
+      if (Array.isArray(val) && val.length === 0 && Array.isArray((anchor as unknown as Record<string, unknown>)[key])) {
+        continue;
+      }
+      merged[key] = val;
+    }
+  }
+  return merged as unknown as AdminEvent;
+}
+
 export async function getMergedCustomEvents(): Promise<AdminEvent[]> {
   const store = readAdminStore();
   const map = new Map<string, AdminEvent>();
-  for (const e of store.events) map.set(e.id, e);
+  for (const e of store.events) {
+    if (e && e.id) map.set(e.id, mergeEventRecord(undefined, e));
+  }
 
   if (process.env.MONGODB_URI) {
     try {
@@ -210,7 +236,7 @@ export async function getMergedCustomEvents(): Promise<AdminEvent[]> {
         .find({}, { projection: { _id: 0 } })
         .toArray();
       for (const e of mongoEvents) {
-        if (e && e.id) map.set(e.id, e);
+        if (e && e.id) map.set(e.id, mergeEventRecord(map.get(e.id), e));
       }
     } catch {
       // Fallback to local/sheet store if MongoDB is temporarily unreachable
@@ -219,9 +245,12 @@ export async function getMergedCustomEvents(): Promise<AdminEvent[]> {
 
   const sheetEvents = await fetchSheetEvents(store.config.appsScriptUrl);
   for (const e of sheetEvents) {
-    if (e && e.id) map.set(e.id, e);
+    if (e && e.id) map.set(e.id, mergeEventRecord(map.get(e.id), e));
   }
-  return Array.from(map.values());
+  return Array.from(map.values()).map((e) => ({
+    ...e,
+    status: getEventEffectiveStatus(e),
+  }));
 }
 
 /**

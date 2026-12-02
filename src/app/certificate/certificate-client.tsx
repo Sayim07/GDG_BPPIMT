@@ -70,6 +70,7 @@ Big shoutout to the @GDG on Campus BPPIMT team for the crazy session. Flex toh b
 
 interface CertificateData {
   certId: string;
+  eventId?: string;
   name: string;
   email: string;
   eventName: string;
@@ -234,6 +235,21 @@ export function CertificateClient() {
     }
   };
 
+  const trackCertificateDownload = (format: "png" | "pdf") => {
+    if (!certificate) return;
+    fetch("/api/certificate/download", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        certId: certificate.certId,
+        eventId: certificate.eventId || "gdg-bppimt-mc349m",
+        eventName: certificate.eventName || "GDG Event Certificate",
+        attendeeName: certificate.name,
+        format,
+      }),
+    }).catch(() => {});
+  };
+
   const handleDownloadPng = () => {
     const canvas = canvasRef.current;
     if (!canvas || !certificate) return;
@@ -247,6 +263,7 @@ export function CertificateClient() {
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
+      trackCertificateDownload("png");
     } catch (e) {
       console.error("Failed to download canvas PNG:", e);
       alert("Please right click on the certificate and choose 'Save Image As'.");
@@ -260,6 +277,7 @@ export function CertificateClient() {
     try {
       const safeName = certificate.name.replace(/[^a-zA-Z0-9]/g, "_");
       exportCanvasToPdf(canvas, `GDG_Certificate_${safeName}_${certificate.certId}.pdf`);
+      trackCertificateDownload("pdf");
     } catch (e) {
       console.error("Failed to export PDF:", e);
       window.print();

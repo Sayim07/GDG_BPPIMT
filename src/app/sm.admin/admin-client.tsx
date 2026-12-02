@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  Award,
   CalendarPlus,
   Camera,
   Check,
@@ -116,6 +117,7 @@ export function AdminClient() {
   const [events, setEvents] = useState<AdminEvent[]>([]);
   const [eventFilter, setEventFilter] = useState<EventFilter>("all");
   const [togglingRsvpId, setTogglingRsvpId] = useState<string | null>(null);
+  const [togglingCertId, setTogglingCertId] = useState<string | null>(null);
   const [rsvps, setRsvps] = useState<RsvpSubmission[]>([]);
   const [config, setConfig] = useState<AdminConfig>({
     appsScriptUrl: "",
@@ -161,13 +163,19 @@ export function AdminClient() {
   const [rosterStatusFilter, setRosterStatusFilter] = useState<
     "all" | "attended" | "pending" | "test"
   >("all");
+  const [certStats, setCertStats] = useState<{
+    totalDownloads: number;
+    uniqueCertificates: number;
+    byEvent: { eventId: string; eventName: string; downloads: number; uniqueAttendees: number }[];
+  }>({ totalDownloads: 0, uniqueCertificates: 0, byEvent: [] });
 
   const loadDashboardData = useCallback(async () => {
     setLoadingData(true);
     try {
-      const [evRes, rsvpRes] = await Promise.all([
+      const [evRes, rsvpRes, certRes] = await Promise.all([
         fetch("/api/admin/events"),
         fetch("/api/rsvp"),
+        fetch("/api/certificate/download"),
       ]);
       if (evRes.ok) {
         const evData = await evRes.json();
@@ -185,6 +193,14 @@ export function AdminClient() {
       if (rsvpRes.ok) {
         const rData = await rsvpRes.json();
         setRsvps(rData.rsvps || []);
+      }
+      if (certRes.ok) {
+        const cData = await certRes.json();
+        setCertStats({
+          totalDownloads: Number(cData.totalDownloads || 0),
+          uniqueCertificates: Number(cData.uniqueCertificates || 0),
+          byEvent: Array.isArray(cData.byEvent) ? cData.byEvent : [],
+        });
       }
     } finally {
       setLoadingData(false);
@@ -260,9 +276,16 @@ export function AdminClient() {
     setUser(null);
   };
 
-  // --- Event Builder & Quick RSVP Toggle Handlers ---
+  // --- Event Builder & Quick RSVP/Cert Toggle Handlers (Optimistic for instant response) ---
   const handleToggleEventRsvp = async (ev: AdminEvent) => {
     const nextOpen = Boolean(ev.rsvpClosed);
+    setEvents((prev) =>
+      prev.map((item) =>
+        item.id === ev.id
+          ? { ...item, rsvpClosed: !nextOpen, rsvpEnabled: nextOpen }
+          : item
+      )
+    );
     setTogglingRsvpId(ev.id);
     try {
       const res = await fetch("/api/admin/events", {
@@ -274,11 +297,65 @@ export function AdminClient() {
           rsvpOpen: nextOpen,
         }),
       });
-      if (res.ok) {
-        await loadDashboardData();
+      if (!res.ok) {
+        setEvents((prev) =>
+          prev.map((item) =>
+            item.id === ev.id
+              ? { ...item, rsvpClosed: ev.rsvpClosed, rsvpEnabled: ev.rsvpEnabled }
+              : item
+          )
+        );
       }
+    } catch {
+      setEvents((prev) =>
+        prev.map((item) =>
+          item.id === ev.id
+            ? { ...item, rsvpClosed: ev.rsvpClosed, rsvpEnabled: ev.rsvpEnabled }
+            : item
+        )
+      );
     } finally {
       setTogglingRsvpId(null);
+    }
+  };
+
+  const handleToggleEventCert = async (ev: AdminEvent) => {
+    const nextOpen = !ev.certificateAvailable;
+    setEvents((prev) =>
+      prev.map((item) =>
+        item.id === ev.id ? { ...item, certificateAvailable: nextOpen } : item
+      )
+    );
+    setTogglingCertId(ev.id);
+    try {
+      const res = await fetch("/api/admin/events", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "toggleCert",
+          eventId: ev.id,
+          certOpen: nextOpen,
+        }),
+      });
+      if (!res.ok) {
+        setEvents((prev) =>
+          prev.map((item) =>
+            item.id === ev.id
+              ? { ...item, certificateAvailable: ev.certificateAvailable }
+              : item
+          )
+        );
+      }
+    } catch {
+      setEvents((prev) =>
+        prev.map((item) =>
+          item.id === ev.id
+            ? { ...item, certificateAvailable: ev.certificateAvailable }
+            : item
+        )
+      );
+    } finally {
+      setTogglingCertId(null);
     }
   };
 
@@ -757,6 +834,14 @@ export function AdminClient() {
   const renderEventCard = (ev: AdminEvent) => {
     const isOpen = !ev.rsvpClosed;
     const isToggling = togglingRsvpId === ev.id;
+    const certOpen = Boolean(ev.certificateAvailable);
+    const isTogglingCert = togglingCertId === ev.id;
+    const certStat = certStats.byEvent.find(
+      (c) =>
+        c.eventId === ev.id ||
+        c.eventName.trim().toLowerCase() === ev.title.trim().toLowerCase()
+    );
+    const certDownloads = certStat?.downloads || 0;
 
     return (
       <div
@@ -764,40 +849,71 @@ export function AdminClient() {
         className={`${RETRO_CARD} p-4 flex flex-col justify-between gap-3.5`}
       >
         <div className="space-y-2">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="px-2 py-0.5 rounded-md bg-[#F2F1EC] dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border border-zinc-800/15 dark:border-zinc-700 font-mono text-[11px] font-medium">
               {ev.tag || "Event"}
             </span>
 
-            {/* 1-Tap RSVP On/Off Toggle */}
-            <button
-              type="button"
-              disabled={isToggling}
-              onClick={() => handleToggleEventRsvp(ev)}
-              title="Click to toggle RSVP registration open/closed"
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium border transition-colors cursor-pointer disabled:opacity-60 ${
-                isOpen
-                  ? "bg-[#E6F4EA] dark:bg-emerald-950/40 text-[#137333] dark:text-emerald-300 border-[#34A853]/30 hover:bg-[#d7eedd]"
-                  : "bg-[#F2F1EC] dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 border-zinc-800/15 dark:border-zinc-700 hover:bg-zinc-200/60"
-              }`}
-            >
-              <span
-                className={`w-1.5 h-1.5 rounded-full ${
-                  isOpen ? "bg-[#34A853]" : "bg-zinc-400"
+            <div className="flex flex-wrap items-center gap-1.5">
+              {/* 1-Tap Certificate Open/Closed Toggle */}
+              <button
+                type="button"
+                disabled={isTogglingCert}
+                onClick={() => handleToggleEventCert(ev)}
+                title="Click to toggle Certificate downloads open/closed"
+                className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-md text-[11px] font-medium border transition-colors cursor-pointer disabled:opacity-60 ${
+                  certOpen
+                    ? "bg-[#E8F0FE] dark:bg-blue-950/40 text-[#1967D2] dark:text-blue-300 border-[#4285F4]/30 hover:bg-[#dce8fc]"
+                    : "bg-[#F2F1EC] dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 border-zinc-800/15 dark:border-zinc-700 hover:bg-zinc-200/60"
                 }`}
-              />
-              <span>
-                {isToggling ? "Updating..." : isOpen ? "RSVP Open" : "RSVP Closed"}
-              </span>
-            </button>
+              >
+                <span
+                  className={`w-1.5 h-1.5 rounded-full ${
+                    certOpen ? "bg-[#4285F4]" : "bg-zinc-400"
+                  }`}
+                />
+                <span>
+                  {isTogglingCert ? "Updating..." : certOpen ? "Cert Open" : "Cert Closed"}
+                </span>
+              </button>
+
+              {/* 1-Tap RSVP On/Off Toggle */}
+              <button
+                type="button"
+                disabled={isToggling}
+                onClick={() => handleToggleEventRsvp(ev)}
+                title="Click to toggle RSVP registration open/closed"
+                className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-md text-[11px] font-medium border transition-colors cursor-pointer disabled:opacity-60 ${
+                  isOpen
+                    ? "bg-[#E6F4EA] dark:bg-emerald-950/40 text-[#137333] dark:text-emerald-300 border-[#34A853]/30 hover:bg-[#d7eedd]"
+                    : "bg-[#F2F1EC] dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 border-zinc-800/15 dark:border-zinc-700 hover:bg-zinc-200/60"
+                }`}
+              >
+                <span
+                  className={`w-1.5 h-1.5 rounded-full ${
+                    isOpen ? "bg-[#34A853]" : "bg-zinc-400"
+                  }`}
+                />
+                <span>
+                  {isToggling ? "Updating..." : isOpen ? "RSVP Open" : "RSVP Closed"}
+                </span>
+              </button>
+            </div>
           </div>
 
           <h3 className="font-heading text-base font-semibold text-zinc-900 dark:text-zinc-50 line-clamp-2 leading-snug">
             {ev.title}
           </h3>
-          <p className="text-xs font-mono text-zinc-500 dark:text-zinc-400 tabular-nums">
-            {ev.displayDate} · {ev.time || "TBA"} · {ev.location}
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs font-mono text-zinc-500 dark:text-zinc-400 tabular-nums">
+              {ev.displayDate} · {ev.time || "TBA"} · {ev.location}
+            </p>
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#F2F1EC] dark:bg-zinc-800 font-mono text-[10px] font-medium text-zinc-700 dark:text-zinc-300 tabular-nums">
+              <Award className="w-3 h-3 text-[#1a73e8]" />
+              {certDownloads} {certDownloads === 1 ? "download" : "downloads"}
+              {certStat && certStat.uniqueAttendees > 0 ? ` (${certStat.uniqueAttendees} uniq)` : ""}
+            </span>
+          </div>
         </div>
 
         <div className="flex items-center gap-2 pt-2.5 border-t border-zinc-800/10 dark:border-zinc-800">
@@ -820,7 +936,7 @@ export function AdminClient() {
             <Eye className="w-3.5 h-3.5" />
             <span>Preview</span>
           </button>
-          {ev.isCustom && (
+          {ev.isCustom && !ev.deleteLocked && (
             <button
               type="button"
               onClick={() => handleDeleteEvent(ev.id)}
@@ -1411,6 +1527,34 @@ export function AdminClient() {
                             className="w-4 h-4 accent-[#2b6cb0]"
                           />
                           <span>Upcoming / Recent Event</span>
+                        </label>
+                        <label className="inline-flex items-center gap-2 text-xs font-medium text-zinc-800 dark:text-zinc-200 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(editingEvent.certificateAvailable)}
+                            onChange={(e) =>
+                              setEditingEvent({
+                                ...editingEvent,
+                                certificateAvailable: e.target.checked,
+                              })
+                            }
+                            className="w-4 h-4 accent-[#1a73e8]"
+                          />
+                          <span>Certificates Open</span>
+                        </label>
+                        <label className="inline-flex items-center gap-2 text-xs font-medium text-zinc-800 dark:text-zinc-200 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(editingEvent.deleteLocked)}
+                            onChange={(e) =>
+                              setEditingEvent({
+                                ...editingEvent,
+                                deleteLocked: e.target.checked,
+                              })
+                            }
+                            className="w-4 h-4 accent-[#b91c1c]"
+                          />
+                          <span>Lock / Hide Delete Button</span>
                         </label>
                       </div>
                     </div>
