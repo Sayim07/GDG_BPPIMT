@@ -1,4 +1,4 @@
-# dependencies
+c:\Users\sayim\AppData\Local\Packages\MicrosoftWindows.Client.Core_cw5n1h2txyewy\TempState\ScreenClip\{9CDBEB55-889B-4341-BEFD-45A04EF18555}.png# dependencies
 /node_modules
 /.pnpm-store
 
@@ -72,5 +72,8 @@ src/data/admin-store.json
 
 # Local AI agent skills (not needed in repo)
 .agents/skills/unslop/
+
+# Local event blueprint PDF
+GDG Run Dev - Event Proposal & Operations Blueprint.pdf
 
 

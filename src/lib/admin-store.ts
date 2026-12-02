@@ -7,6 +7,7 @@ import {
   AdminStoreData,
   RsvpSubmission,
 } from "@/lib/admin-types";
+import { getDb } from "@/lib/mongodb";
 
 const STORE_PATH = path.join(process.cwd(), "src", "data", "admin-store.json");
 
@@ -198,11 +199,25 @@ export async function fetchSheetRsvps(appsScriptUrl: string): Promise<RsvpSubmis
 
 export async function getMergedCustomEvents(): Promise<AdminEvent[]> {
   const store = readAdminStore();
-  const sheetEvents = await fetchSheetEvents(store.config.appsScriptUrl);
-  if (sheetEvents.length === 0) return store.events;
-
   const map = new Map<string, AdminEvent>();
   for (const e of store.events) map.set(e.id, e);
+
+  if (process.env.MONGODB_URI) {
+    try {
+      const db = await getDb();
+      const mongoEvents = await db
+        .collection<AdminEvent>("events")
+        .find({}, { projection: { _id: 0 } })
+        .toArray();
+      for (const e of mongoEvents) {
+        if (e && e.id) map.set(e.id, e);
+      }
+    } catch {
+      // Fallback to local/sheet store if MongoDB is temporarily unreachable
+    }
+  }
+
+  const sheetEvents = await fetchSheetEvents(store.config.appsScriptUrl);
   for (const e of sheetEvents) {
     if (e && e.id) map.set(e.id, e);
   }
@@ -237,11 +252,26 @@ export async function getMergedPublicEvents(): Promise<AdminEvent[]> {
 
 export async function getMergedRsvps(): Promise<RsvpSubmission[]> {
   const store = readAdminStore();
-  const sheetRsvps = await fetchSheetRsvps(store.config.appsScriptUrl);
-  if (sheetRsvps.length === 0) return store.rsvps;
-
   const map = new Map<string, RsvpSubmission>();
   for (const r of store.rsvps) map.set(r.ticketId, r);
+
+  if (process.env.MONGODB_URI) {
+    try {
+      const db = await getDb();
+      const mongoRsvps = await db
+        .collection<RsvpSubmission>("rsvps")
+        .find({}, { projection: { _id: 0 } })
+        .sort({ submittedAt: -1 })
+        .toArray();
+      for (const r of mongoRsvps) {
+        if (r && r.ticketId) map.set(r.ticketId, r);
+      }
+    } catch {
+      // Fallback to local/sheet store if MongoDB is temporarily unreachable
+    }
+  }
+
+  const sheetRsvps = await fetchSheetRsvps(store.config.appsScriptUrl);
   for (const r of sheetRsvps) {
     if (r && r.ticketId) map.set(r.ticketId, r);
   }
@@ -257,6 +287,17 @@ export function upsertCustomEvent(event: AdminEvent): AdminEvent[] {
     store.events.unshift(event);
   }
   writeAdminStore(store);
+
+  if (process.env.MONGODB_URI) {
+    void getDb()
+      .then((db) =>
+        db
+          .collection<AdminEvent>("events")
+          .updateOne({ id: event.id }, { $set: event }, { upsert: true })
+      )
+      .catch(() => {});
+  }
+
   return store.events;
 }
 
@@ -264,6 +305,13 @@ export function deleteCustomEvent(eventId: string): AdminEvent[] {
   const store = readAdminStore();
   store.events = store.events.filter((e) => e.id !== eventId);
   writeAdminStore(store);
+
+  if (process.env.MONGODB_URI) {
+    void getDb()
+      .then((db) => db.collection("events").deleteOne({ id: eventId }))
+      .catch(() => {});
+  }
+
   return store.events;
 }
 
@@ -271,6 +319,17 @@ export function addRsvpSubmission(rsvp: RsvpSubmission): RsvpSubmission[] {
   const store = readAdminStore();
   store.rsvps.unshift(rsvp);
   writeAdminStore(store);
+
+  if (process.env.MONGODB_URI) {
+    void getDb()
+      .then((db) =>
+        db
+          .collection<RsvpSubmission>("rsvps")
+          .updateOne({ ticketId: rsvp.ticketId }, { $set: rsvp }, { upsert: true })
+      )
+      .catch(() => {});
+  }
+
   return store.rsvps;
 }
 
@@ -278,6 +337,13 @@ export function deleteRsvpSubmission(ticketId: string): RsvpSubmission[] {
   const store = readAdminStore();
   store.rsvps = store.rsvps.filter((r) => r.ticketId !== ticketId);
   writeAdminStore(store);
+
+  if (process.env.MONGODB_URI) {
+    void getDb()
+      .then((db) => db.collection("rsvps").deleteOne({ ticketId }))
+      .catch(() => {});
+  }
+
   return store.rsvps;
 }
 
