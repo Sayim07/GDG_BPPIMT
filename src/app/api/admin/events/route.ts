@@ -268,6 +268,20 @@ export async function POST(request: Request) {
     certificateAvailable: Boolean(rawEvent.certificateAvailable),
     rsvpEnabled: rawEvent.rsvpEnabled !== false,
     rsvpFields,
+    displayCap:
+      typeof rawEvent.displayCap === "number" && rawEvent.displayCap > 0
+        ? Math.floor(rawEvent.displayCap)
+        : undefined,
+    hardCap:
+      typeof rawEvent.hardCap === "number" && rawEvent.hardCap > 0
+        ? Math.floor(rawEvent.hardCap)
+        : undefined,
+    isRunDev: Boolean(rawEvent.isRunDev),
+    rsvpPhase:
+      rawEvent.rsvpPhase === "registration" || rawEvent.rsvpPhase === "rsvp_open"
+        ? rawEvent.rsvpPhase
+        : undefined,
+    relayConfig: rawEvent.isRunDev && rawEvent.relayConfig ? rawEvent.relayConfig : undefined,
     thumbnailUrl,
     thumbnailPosition:
       typeof rawEvent.thumbnailPosition === "string" && rawEvent.thumbnailPosition.trim()

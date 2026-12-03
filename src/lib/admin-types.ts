@@ -18,12 +18,43 @@ export interface RsvpField {
   options?: string[]; // Used when type === "select"
 }
 
+export type RelayRoundType = "design_url" | "notes_confirm" | "live_url" | "quiz";
+
+export interface RelayQuizQuestion {
+  id: string;
+  topic: string;
+  question: string;
+  options: [string, string, string, string];
+  correctIndex: number;
+}
+
+export interface RelayRound {
+  id: string;
+  title: string;
+  type: RelayRoundType;
+  brief: string;
+  hint?: string;
+  passScore?: number;
+  lockSeconds?: number;
+  questions?: RelayQuizQuestion[];
+}
+
+export interface RelayConfig {
+  durationMinutes: number;
+  rounds: RelayRound[];
+}
+
 export interface AdminEvent extends DetailedEvent {
   thumbnailUrl?: string;
   thumbnailPosition?: string; // e.g. "50% 50%" or "50% 20%"
   thumbnailFit?: "cover" | "contain";
   rsvpEnabled?: boolean;
   rsvpFields?: RsvpField[];
+  displayCap?: number;
+  hardCap?: number;
+  isRunDev?: boolean;
+  rsvpPhase?: "registration" | "rsvp_open";
+  relayConfig?: RelayConfig;
   sheetUrl?: string;
   createdBy?: string;
   createdAt?: string;

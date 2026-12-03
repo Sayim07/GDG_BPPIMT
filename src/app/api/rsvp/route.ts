@@ -4,6 +4,7 @@ import { getAdminSession, isSameOriginRequest } from "@/lib/admin-auth";
 import {
   addRsvpSubmission,
   deleteRsvpSubmission,
+  getMergedPublicEvents,
   getMergedRsvps,
   readAdminStore,
   syncToGoogleSheet,
@@ -43,13 +44,34 @@ function checkRsvpRateLimit(ip: string, limit = 15, windowMs = 60_000) {
 }
 
 export async function GET(request: Request) {
+  const { searchParams } = new URL(request.url);
+  const eventId = searchParams.get("eventId")?.trim();
+  const publicStats = searchParams.get("publicStats") === "1";
+
+  if (publicStats && eventId) {
+    const [allRsvps, events] = await Promise.all([
+      getMergedRsvps(),
+      getMergedPublicEvents(),
+    ]);
+    const ev = events.find((e) => e.id === eventId);
+    const count = allRsvps.filter((r) => r.eventId === eventId && !r.isTest).length;
+    const displayCap = ev?.displayCap ?? null;
+    const seatsRemaining =
+      displayCap !== null ? Math.max(0, displayCap - count) : null;
+    return NextResponse.json({
+      success: true,
+      count,
+      displayCap,
+      seatsRemaining,
+      isFull: ev?.hardCap ? count >= ev.hardCap : false,
+    });
+  }
+
   const session = await getAdminSession();
   if (!session) {
     return NextResponse.json({ success: false, message: "Unauthorized" }, { status: 401 });
   }
 
-  const { searchParams } = new URL(request.url);
-  const eventId = searchParams.get("eventId")?.trim();
   const allRsvps = await getMergedRsvps();
 
   const rsvps = eventId
@@ -125,6 +147,26 @@ export async function POST(request: Request) {
       { success: false, message: "A valid email address is required." },
       { status: 400 }
     );
+  }
+
+  // Enforce hardCap on non-test registrations
+  if (!isTest) {
+    const [events, allRsvps] = await Promise.all([
+      getMergedPublicEvents(),
+      getMergedRsvps(),
+    ]);
+    const targetEvent = events.find((e) => e.id === eventId);
+    if (targetEvent?.hardCap) {
+      const currentCount = allRsvps.filter(
+        (r) => r.eventId === eventId && !r.isTest
+      ).length;
+      if (currentCount >= targetEvent.hardCap) {
+        return NextResponse.json(
+          { success: false, message: "Registrations are full." },
+          { status: 409 }
+        );
+      }
+    }
   }
 
   // Sanitize response values

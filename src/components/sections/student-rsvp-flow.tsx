@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import {
   Calendar,
   Clock,
@@ -68,6 +69,33 @@ export function StudentRsvpFlow({
   const [submittedRsvp, setSubmittedRsvp] = useState<RsvpSubmission | null>(null);
   const [sheetSynced, setSheetSynced] = useState(false);
   const [deletingTest, setDeletingTest] = useState(false);
+  const [seatStats, setSeatStats] = useState<{
+    count: number;
+    displayCap: number | null;
+    seatsRemaining: number | null;
+    isFull: boolean;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!event.displayCap && !event.hardCap) return;
+    let cancelled = false;
+    fetch(`/api/rsvp?publicStats=1&eventId=${encodeURIComponent(event.id)}`)
+      .then((r) => r.json())
+      .then((data) => {
+        if (!cancelled && data?.success) {
+          setSeatStats({
+            count: Number(data.count || 0),
+            displayCap: data.displayCap ?? null,
+            seatsRemaining: data.seatsRemaining ?? null,
+            isFull: Boolean(data.isFull),
+          });
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [event.id, event.displayCap, event.hardCap, submittedRsvp]);
 
   const qrSvgDataUrl = useMemo(() => {
     if (!submittedRsvp) return "";
@@ -341,13 +369,31 @@ export function StudentRsvpFlow({
             )}
             <span
               className={`px-2.5 py-0.5 rounded-md text-xs font-medium border ${
-                event.rsvpClosed
+                event.rsvpClosed || seatStats?.isFull
                   ? "bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-700"
                   : "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60"
               }`}
             >
-              {event.rsvpClosed ? "RSVP closed" : "RSVP open"}
+              {event.rsvpClosed || seatStats?.isFull
+                ? "Registrations closed"
+                : event.rsvpPhase === "registration"
+                ? "Registration open"
+                : "RSVP open"}
             </span>
+            {seatStats && seatStats.displayCap !== null && seatStats.seatsRemaining !== null && (
+              <span className="px-2.5 py-0.5 rounded-md text-xs font-medium bg-blue-50 dark:bg-blue-950/40 text-[#1a73e8] dark:text-[#8ab4f8] border border-blue-200 dark:border-blue-800/60 tabular-nums">
+                {seatStats.seatsRemaining} / {seatStats.displayCap} seats remaining
+              </span>
+            )}
+            {event.isRunDev && (
+              <Link
+                href={`/events/${event.id}/play`}
+                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-xs font-medium bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 hover:opacity-90 transition-opacity"
+              >
+                <span>Open Relay Portal</span>
+                <ArrowRight className="w-3 h-3" />
+              </Link>
+            )}
           </div>
 
           <h2 className="font-heading text-xl sm:text-2xl font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight">
@@ -382,8 +428,28 @@ export function StudentRsvpFlow({
         </div>
       </div>
 
-      {/* Either Generated QR Pass OR Dynamic RSVP Form */}
+      {/* Either Generated QR Pass / Registration Confirmation OR Dynamic RSVP Form */}
       {submittedRsvp ? (
+        event.rsvpPhase === "registration" ? (
+          <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 sm:p-7 shadow-sm space-y-4 text-center">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60 text-xs font-medium">
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+              <span>Registration recorded</span>
+            </div>
+            <h3 className="font-heading text-xl sm:text-2xl font-semibold text-zinc-900 dark:text-zinc-50">
+              {submittedRsvp.name}
+            </h3>
+            <p className="text-xs sm:text-sm font-mono text-zinc-600 dark:text-zinc-400">
+              Registration ID:{" "}
+              <span className="font-semibold text-[#1a73e8] dark:text-[#8ab4f8]">
+                {submittedRsvp.ticketId}
+              </span>
+            </p>
+            <p className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 max-w-md mx-auto">
+              Your registration is confirmed. Randomized 4-member squads and your final QR Entry Pass will be unlocked once team allotment is published.
+            </p>
+          </div>
+        ) : (
         <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 sm:p-7 shadow-sm space-y-5 text-center">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60 text-xs font-medium">
             <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
@@ -441,7 +507,8 @@ export function StudentRsvpFlow({
             </button>
           </div>
         </div>
-      ) : event.rsvpClosed ? (
+        )
+      ) : event.rsvpClosed || seatStats?.isFull ? (
         <div className="p-6 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/60 text-center space-y-1.5">
           <p className="font-heading font-semibold text-base text-zinc-900 dark:text-zinc-100">
             Registrations are currently closed for this event

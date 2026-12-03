@@ -1,0 +1,58 @@
+export interface RunDevMember {
+  ticketId: string;
+  name: string;
+  email: string;
+  isLaptopBringer: boolean;
+}
+
+export interface RunDevSquad {
+  squadId: string;
+  teamCode: string;
+  teamName: string;
+  eventId: string;
+  members: RunDevMember[];
+  attended: boolean;
+  checkedInAt?: string;
+  createdAt: string;
+}
+
+export interface RunDevSession {
+  teamCode: string;
+  teamName: string;
+  eventId: string;
+  startedAt: string;
+  finishedAt?: string;
+  penaltySeconds: number;
+  currentRound: number;
+  submissions?: Record<
+    string,
+    {
+      url?: string;
+      notes?: string;
+      score?: number;
+      passed?: boolean;
+      attempts?: number;
+      submittedAt: string;
+    }
+  >;
+  round1Url?: string;
+  round1SubmittedAt?: string;
+  round2Notes?: string;
+  round2SubmittedAt?: string;
+  round3LiveUrl?: string;
+  round3HttpOk?: boolean;
+  round3SubmittedAt?: string;
+  round4Score?: number;
+  round4Passed?: boolean;
+  round4Attempts?: number;
+  lockUntil?: number; // Unix timestamp ms
+  verifiedBy?: string;
+  verifiedAt?: string;
+}
+
+export interface RunDevQuizQuestionPublic {
+  id: string;
+  question: string;
+  options: string[];
+  topic: string;
+}

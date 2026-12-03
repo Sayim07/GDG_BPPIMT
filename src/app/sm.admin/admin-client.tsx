@@ -26,8 +26,10 @@ import {
   Search,
   User,
   Trash2,
+  Trophy,
   Upload,
   UserCheck,
+  Users,
   XCircle,
 } from "lucide-react";
 import {
@@ -35,11 +37,17 @@ import {
   AdminEvent,
   DEFAULT_RSVP_FIELDS,
   GOOGLE_APPS_SCRIPT_TEMPLATE,
+  RelayConfig,
+  RelayQuizQuestion,
+  RelayRound,
+  RelayRoundType,
   RsvpField,
   RsvpFieldType,
   RsvpSubmission,
 } from "@/lib/admin-types";
+import { DEFAULT_RELAY_CONFIG } from "@/lib/rundev-quiz";
 import { StudentRsvpFlow } from "@/components/sections/student-rsvp-flow";
+import { RunDevAdminPanel } from "@/components/admin/rundev-admin-panel";
 
 interface AdminUser {
   id: string;
@@ -48,7 +56,7 @@ interface AdminUser {
   category: string;
 }
 
-type AdminTab = "events" | "preview" | "scanner" | "sheets";
+type AdminTab = "events" | "preview" | "scanner" | "sheets" | "rundev";
 type EventFilter = "all" | "upcoming" | "past";
 
 interface BarcodeDetectorLike {
@@ -722,6 +730,7 @@ export function AdminClient() {
     { id: "preview", label: "Student Preview & Test", mobileLabel: "Preview", icon: Eye },
     { id: "scanner", label: "QR Attendance Scan", mobileLabel: "Scan QR", icon: QrCode },
     { id: "sheets", label: "Google Sheets & Roster", mobileLabel: "Sheets", icon: FileSpreadsheet },
+    { id: "rundev", label: "Run Dev Relay & Judge", mobileLabel: "Run Dev", icon: Trophy },
   ];
 
   if (checkingAuth) {
@@ -842,6 +851,7 @@ export function AdminClient() {
         c.eventName.trim().toLowerCase() === ev.title.trim().toLowerCase()
     );
     const certDownloads = certStat?.downloads || 0;
+    const regCount = rsvps.filter((r) => r.eventId === ev.id && !r.isTest).length;
 
     return (
       <div
@@ -908,11 +918,18 @@ export function AdminClient() {
             <p className="text-xs font-mono text-zinc-500 dark:text-zinc-400 tabular-nums">
               {ev.displayDate} · {ev.time || "TBA"} · {ev.location}
             </p>
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#F2F1EC] dark:bg-zinc-800 font-mono text-[10px] font-medium text-zinc-700 dark:text-zinc-300 tabular-nums">
-              <Award className="w-3 h-3 text-[#1a73e8]" />
-              {certDownloads} {certDownloads === 1 ? "download" : "downloads"}
-              {certStat && certStat.uniqueAttendees > 0 ? ` (${certStat.uniqueAttendees} uniq)` : ""}
-            </span>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#E6F4EA] dark:bg-emerald-950/40 font-mono text-[10px] font-medium text-[#137333] dark:text-emerald-300 tabular-nums">
+                <Users className="w-3 h-3" />
+                {regCount}
+                {ev.hardCap ? ` / ${ev.hardCap}` : ""} reg
+              </span>
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#F2F1EC] dark:bg-zinc-800 font-mono text-[10px] font-medium text-zinc-700 dark:text-zinc-300 tabular-nums">
+                <Award className="w-3 h-3 text-[#1a73e8]" />
+                {certDownloads} {certDownloads === 1 ? "download" : "downloads"}
+                {certStat && certStat.uniqueAttendees > 0 ? ` (${certStat.uniqueAttendees} uniq)` : ""}
+              </span>
+            </div>
           </div>
         </div>
 
@@ -1558,7 +1575,434 @@ export function AdminClient() {
                         </label>
                       </div>
                     </div>
+
+                    {/* Run Dev & Registration Cap Controls */}
+                    <div className="pt-3 border-t border-zinc-800/10 dark:border-zinc-800 grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+                      <div>
+                        <label className="block text-[11px] font-medium text-zinc-600 dark:text-zinc-400 mb-1">
+                          Display Cap (Public)
+                        </label>
+                        <input
+                          type="number"
+                          min={0}
+                          value={editingEvent.displayCap ?? ""}
+                          onChange={(e) =>
+                            setEditingEvent({
+                              ...editingEvent,
+                              displayCap: e.target.value ? Number(e.target.value) : undefined,
+                            })
+                          }
+                          placeholder="e.g. 100"
+                          className={`${RETRO_INPUT} w-full px-3 py-1.5 text-xs`}
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-medium text-zinc-600 dark:text-zinc-400 mb-1">
+                          Hard Cap (Backend)
+                        </label>
+                        <input
+                          type="number"
+                          min={0}
+                          value={editingEvent.hardCap ?? ""}
+                          onChange={(e) =>
+                            setEditingEvent({
+                              ...editingEvent,
+                              hardCap: e.target.value ? Number(e.target.value) : undefined,
+                            })
+                          }
+                          placeholder="e.g. 120"
+                          className={`${RETRO_INPUT} w-full px-3 py-1.5 text-xs`}
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-medium text-zinc-600 dark:text-zinc-400 mb-1">
+                          Registration Mode
+                        </label>
+                        <select
+                          value={editingEvent.rsvpPhase || ""}
+                          onChange={(e) =>
+                            setEditingEvent({
+                              ...editingEvent,
+                              rsvpPhase:
+                                e.target.value === "registration" || e.target.value === "rsvp_open"
+                                  ? e.target.value
+                                  : undefined,
+                            })
+                          }
+                          className={`${RETRO_INPUT} w-full px-3 py-1.5 text-xs`}
+                        >
+                          <option value="">Instant QR Pass (Default)</option>
+                          <option value="registration">Phase A: Registration Only</option>
+                          <option value="rsvp_open">Phase B: RSVP + Squad QR Open</option>
+                        </select>
+                      </div>
+                      <label className="flex items-center gap-2 text-xs font-medium text-zinc-700 dark:text-zinc-300 cursor-pointer pb-1.5">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(editingEvent.isRunDev)}
+                          onChange={(e) =>
+                            setEditingEvent({
+                              ...editingEvent,
+                              isRunDev: e.target.checked,
+                              relayConfig:
+                                e.target.checked && !editingEvent.relayConfig
+                                  ? structuredClone(DEFAULT_RELAY_CONFIG)
+                                  : editingEvent.relayConfig,
+                            })
+                          }
+                          className="w-4 h-4 accent-[#1a73e8]"
+                        />
+                        <span>Enable Relay Contest</span>
+                      </label>
+                    </div>
                   </div>
+
+                  {/* Dynamic Relay Contest Builder */}
+                  {editingEvent.isRunDev && (() => {
+                    const relay: RelayConfig =
+                      editingEvent.relayConfig && Array.isArray(editingEvent.relayConfig.rounds)
+                        ? editingEvent.relayConfig
+                        : DEFAULT_RELAY_CONFIG;
+
+                    const updateRelay = (next: RelayConfig) =>
+                      setEditingEvent({ ...editingEvent, relayConfig: next });
+
+                    const addRound = () => {
+                      const newRound: RelayRound = {
+                        id: `round_${Date.now()}`,
+                        title: `Round ${relay.rounds.length + 1}`,
+                        type: "design_url",
+                        brief: "",
+                        hint: "",
+                      };
+                      updateRelay({ ...relay, rounds: [...relay.rounds, newRound] });
+                    };
+
+                    const updateRound = (idx: number, patch: Partial<RelayRound>) => {
+                      const nextRounds = relay.rounds.map((r, i) =>
+                        i === idx ? { ...r, ...patch } : r
+                      );
+                      updateRelay({ ...relay, rounds: nextRounds });
+                    };
+
+                    const removeRound = (idx: number) => {
+                      updateRelay({
+                        ...relay,
+                        rounds: relay.rounds.filter((_, i) => i !== idx),
+                      });
+                    };
+
+                    const moveRound = (idx: number, dir: -1 | 1) => {
+                      const target = idx + dir;
+                      if (target < 0 || target >= relay.rounds.length) return;
+                      const copy = [...relay.rounds];
+                      const [item] = copy.splice(idx, 1);
+                      copy.splice(target, 0, item);
+                      updateRelay({ ...relay, rounds: copy });
+                    };
+
+                    const addQuizQuestion = (rIdx: number) => {
+                      const r = relay.rounds[rIdx];
+                      const newQ: RelayQuizQuestion = {
+                        id: `q_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                        topic: "",
+                        question: "",
+                        options: ["", "", "", ""],
+                        correctIndex: 0,
+                      };
+                      updateRound(rIdx, {
+                        questions: [...(r.questions || []), newQ],
+                      });
+                    };
+
+                    const updateQuizQuestion = (
+                      rIdx: number,
+                      qIdx: number,
+                      patch: Partial<RelayQuizQuestion>
+                    ) => {
+                      const r = relay.rounds[rIdx];
+                      const nextQs = (r.questions || []).map((q, i) =>
+                        i === qIdx ? { ...q, ...patch } : q
+                      );
+                      updateRound(rIdx, { questions: nextQs });
+                    };
+
+                    const removeQuizQuestion = (rIdx: number, qIdx: number) => {
+                      const r = relay.rounds[rIdx];
+                      updateRound(rIdx, {
+                        questions: (r.questions || []).filter((_, i) => i !== qIdx),
+                      });
+                    };
+
+                    return (
+                      <div className="pt-4 border-t border-zinc-800/10 dark:border-zinc-800 space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <h3 className="font-heading text-base font-semibold text-zinc-900 dark:text-zinc-50">
+                              Dynamic Relay Contest Builder
+                            </h3>
+                            <p className="text-xs text-zinc-500">
+                              Add any number of rounds, set their type, instructions, and quiz questions. Students see exactly what you build here.
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <label className="text-xs font-medium text-zinc-600 dark:text-zinc-400">
+                              Timer (min)
+                            </label>
+                            <input
+                              type="number"
+                              min={5}
+                              max={240}
+                              value={relay.durationMinutes}
+                              onChange={(e) =>
+                                updateRelay({
+                                  ...relay,
+                                  durationMinutes: Number(e.target.value) || 40,
+                                })
+                              }
+                              className="w-20 rounded-xl border border-zinc-800/20 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2.5 py-1.5 text-xs"
+                            />
+                            <button
+                              type="button"
+                              onClick={addRound}
+                              className={`${RETRO_BTN_SECONDARY} inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium min-h-[38px]`}
+                            >
+                              <Plus className="w-3.5 h-3.5" />
+                              <span>Add round</span>
+                            </button>
+                          </div>
+                        </div>
+
+                        {relay.rounds.length === 0 ? (
+                          <div className={`${RETRO_SUBCARD} p-6 text-center text-xs text-zinc-500`}>
+                            No rounds added yet. Click <strong>+ Add round</strong> to create Round 1.
+                          </div>
+                        ) : (
+                          <div className="space-y-3">
+                            {relay.rounds.map((r, rIdx) => (
+                              <div key={r.id} className={`${RETRO_SUBCARD} p-3.5 space-y-2.5`}>
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="px-2 py-0.5 rounded-lg bg-[#1a73e8]/10 text-[#1a73e8] text-xs font-semibold">
+                                    Round {rIdx + 1}
+                                  </span>
+                                  <input
+                                    type="text"
+                                    value={r.title}
+                                    onChange={(e) =>
+                                      updateRound(rIdx, { title: e.target.value })
+                                    }
+                                    placeholder="Round title (e.g. Design Sprint)"
+                                    className="flex-1 min-w-[160px] rounded-xl border border-zinc-800/20 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2.5 py-1.5 text-xs"
+                                  />
+                                  <select
+                                    value={r.type}
+                                    onChange={(e) => {
+                                      const nextType = e.target.value as RelayRoundType;
+                                      updateRound(rIdx, {
+                                        type: nextType,
+                                        ...(nextType === "quiz" && !r.questions
+                                          ? { passScore: 1, lockSeconds: 20, questions: [] }
+                                          : {}),
+                                      });
+                                    }}
+                                    className="rounded-xl border border-zinc-800/20 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2.5 py-1.5 text-xs"
+                                  >
+                                    <option value="design_url">Design / Figma URL</option>
+                                    <option value="notes_confirm">Build / Prototype Notes</option>
+                                    <option value="live_url">Live Deployed HTTPS URL</option>
+                                    <option value="quiz">MCQ Quiz</option>
+                                  </select>
+                                  <div className="flex items-center gap-1">
+                                    <button
+                                      type="button"
+                                      onClick={() => moveRound(rIdx, -1)}
+                                      disabled={rIdx === 0}
+                                      className="p-1.5 rounded-lg border border-zinc-800/15 dark:border-zinc-700 disabled:opacity-30"
+                                      title="Move up"
+                                    >
+                                      <ChevronUp className="w-3.5 h-3.5" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => moveRound(rIdx, 1)}
+                                      disabled={rIdx === relay.rounds.length - 1}
+                                      className="p-1.5 rounded-lg border border-zinc-800/15 dark:border-zinc-700 disabled:opacity-30"
+                                      title="Move down"
+                                    >
+                                      <ChevronDown className="w-3.5 h-3.5" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => removeRound(rIdx)}
+                                      className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/30"
+                                      title="Delete round"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                  </div>
+                                </div>
+
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                  <textarea
+                                    rows={2}
+                                    value={r.brief}
+                                    onChange={(e) =>
+                                      updateRound(rIdx, { brief: e.target.value })
+                                    }
+                                    placeholder="What should squads do / build / answer in this round?"
+                                    className="rounded-xl border border-zinc-800/20 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2.5 py-1.5 text-xs"
+                                  />
+                                  <input
+                                    type="text"
+                                    value={r.hint || ""}
+                                    onChange={(e) =>
+                                      updateRound(rIdx, { hint: e.target.value })
+                                    }
+                                    placeholder="Optional hint or rule (e.g. Must be a valid Figma link)"
+                                    className="rounded-xl border border-zinc-800/20 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2.5 py-1.5 text-xs"
+                                  />
+                                </div>
+
+                                {r.type === "quiz" && (
+                                  <div className="pt-2 border-t border-zinc-800/10 dark:border-zinc-800 space-y-2.5">
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                      <div className="flex flex-wrap items-center gap-2">
+                                        <label className="text-[11px] text-zinc-500">
+                                          Pass Score
+                                        </label>
+                                        <input
+                                          type="number"
+                                          min={1}
+                                          max={Math.max(1, (r.questions || []).length)}
+                                          value={r.passScore || 1}
+                                          onChange={(e) =>
+                                            updateRound(rIdx, {
+                                              passScore: Number(e.target.value) || 1,
+                                            })
+                                          }
+                                          className="w-16 rounded-xl border border-zinc-800/20 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2 py-1 text-xs"
+                                        />
+                                        <label className="text-[11px] text-zinc-500">
+                                          Lock (sec)
+                                        </label>
+                                        <input
+                                          type="number"
+                                          min={5}
+                                          max={300}
+                                          value={r.lockSeconds || 20}
+                                          onChange={(e) =>
+                                            updateRound(rIdx, {
+                                              lockSeconds: Number(e.target.value) || 20,
+                                            })
+                                          }
+                                          className="w-16 rounded-xl border border-zinc-800/20 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2 py-1 text-xs"
+                                        />
+                                      </div>
+                                      <button
+                                        type="button"
+                                        onClick={() => addQuizQuestion(rIdx)}
+                                        className={`${RETRO_BTN_SECONDARY} inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium`}
+                                      >
+                                        <Plus className="w-3.5 h-3.5" />
+                                        <span>Add quiz question</span>
+                                      </button>
+                                    </div>
+
+                                    {(r.questions || []).length === 0 ? (
+                                      <p className="text-xs text-zinc-500 italic">
+                                        No quiz questions yet. Click &quot;+ Add quiz question&quot;.
+                                      </p>
+                                    ) : (
+                                      <div className="space-y-2 max-h-80 overflow-y-auto pr-1">
+                                        {(r.questions || []).map((q, qIdx) => (
+                                          <div
+                                            key={q.id}
+                                            className="rounded-xl border border-zinc-800/15 dark:border-zinc-700 bg-white dark:bg-zinc-900/70 p-2.5 space-y-2"
+                                          >
+                                            <div className="flex items-center gap-2">
+                                              <span className="text-[11px] font-semibold text-zinc-500">
+                                                Q{qIdx + 1}
+                                              </span>
+                                              <input
+                                                type="text"
+                                                value={q.topic}
+                                                onChange={(e) =>
+                                                  updateQuizQuestion(rIdx, qIdx, {
+                                                    topic: e.target.value,
+                                                  })
+                                                }
+                                                placeholder="Topic"
+                                                className="w-28 rounded-lg border border-zinc-800/20 dark:border-zinc-700 bg-transparent px-2 py-1 text-xs"
+                                              />
+                                              <input
+                                                type="text"
+                                                value={q.question}
+                                                onChange={(e) =>
+                                                  updateQuizQuestion(rIdx, qIdx, {
+                                                    question: e.target.value,
+                                                  })
+                                                }
+                                                placeholder="Question text"
+                                                className="flex-1 rounded-lg border border-zinc-800/20 dark:border-zinc-700 bg-transparent px-2 py-1 text-xs"
+                                              />
+                                              <button
+                                                type="button"
+                                                onClick={() => removeQuizQuestion(rIdx, qIdx)}
+                                                className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/30"
+                                                title="Remove question"
+                                              >
+                                                <Trash2 className="w-3.5 h-3.5" />
+                                              </button>
+                                            </div>
+                                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                                              {q.options.map((opt, oIdx) => (
+                                                <div key={oIdx} className="flex items-center gap-1.5">
+                                                  <input
+                                                    type="radio"
+                                                    name={`correct_${r.id}_${q.id}`}
+                                                    checked={q.correctIndex === oIdx}
+                                                    onChange={() =>
+                                                      updateQuizQuestion(rIdx, qIdx, {
+                                                        correctIndex: oIdx,
+                                                      })
+                                                    }
+                                                    title="Mark as correct answer"
+                                                    className="accent-[#1a73e8]"
+                                                  />
+                                                  <input
+                                                    type="text"
+                                                    value={opt}
+                                                    onChange={(e) => {
+                                                      const nextOpts = [...q.options] as [
+                                                        string,
+                                                        string,
+                                                        string,
+                                                        string,
+                                                      ];
+                                                      nextOpts[oIdx] = e.target.value;
+                                                      updateQuizQuestion(rIdx, qIdx, {
+                                                        options: nextOpts,
+                                                      });
+                                                    }}
+                                                    placeholder={`Option ${String.fromCharCode(65 + oIdx)}`}
+                                                    className="flex-1 rounded-lg border border-zinc-800/20 dark:border-zinc-700 bg-transparent px-2 py-1 text-xs"
+                                                  />
+                                                </div>
+                                              ))}
+                                            </div>
+                                          </div>
+                                        ))}
+                                      </div>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
 
                   {/* Dynamic RSVP Form Builder */}
                   <div className="pt-4 border-t border-zinc-800/10 dark:border-zinc-800 space-y-3">
@@ -2107,10 +2551,14 @@ export function AdminClient() {
               </div>
             </section>
           )}
+
+          {activeTab === "rundev" && (
+            <RunDevAdminPanel events={events} />
+          )}
         </div>
 
       {/* Mobile Sticky Bottom Tab Bar (Thumb-Friendly) */}
-      <nav className="md:hidden fixed bottom-0 inset-x-0 z-50 bg-[#FFFEFA]/95 dark:bg-zinc-950/95 backdrop-blur-md border-t border-zinc-800/15 dark:border-zinc-800 px-2 py-1.5 grid grid-cols-4 gap-1">
+      <nav className="md:hidden fixed bottom-0 inset-x-0 z-50 bg-[#FFFEFA]/95 dark:bg-zinc-950/95 backdrop-blur-md border-t border-zinc-800/15 dark:border-zinc-800 px-2 py-1.5 grid grid-cols-5 gap-1">
         {NAV_ITEMS.map((tab) => {
           const Icon = tab.icon;
           const active = activeTab === tab.id;
