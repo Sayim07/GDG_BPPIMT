@@ -19,7 +19,6 @@ import {
   ShieldAlert,
   Trophy,
 } from "lucide-react";
-import { RelayRoundType } from "@/lib/admin-types";
 import { GridBackground } from "@/components/ui/grid-background";
 import { generateQrMatrix, qrMatrixToSvg } from "@/lib/qr-code";
 import {
@@ -28,28 +27,12 @@ import {
   RunDevSquad,
 } from "@/lib/rundev-types";
 
-interface PublicRelayRound {
-  id: string;
-  title: string;
-  type: RelayRoundType;
-  brief: string;
-  hint?: string;
-  passScore?: number;
-  lockSeconds?: number;
-  publicQuestions?: RunDevQuizQuestionPublic[];
-}
-
-interface PublicRelayConfig {
-  durationMinutes: number;
-  rounds: PublicRelayRound[];
-}
-
-const ROUND_ICONS: Record<RelayRoundType, React.ComponentType<{ className?: string }>> = {
-  design_url: Figma,
-  notes_confirm: Code2,
-  live_url: Rocket,
-  quiz: HelpCircle,
-};
+const ROUND_META = [
+  { num: 1, title: "Material Sketch", subtitle: "UI/UX Wireframe", icon: Figma },
+  { num: 2, title: "Gemini Forge", subtitle: "Vibecoding", icon: Code2 },
+  { num: 3, title: "Cloud Run", subtitle: "Deploy & Ship", icon: Rocket },
+  { num: 4, title: "GCP Gauntlet", subtitle: "Tech Quiz", icon: HelpCircle },
+] as const;
 
 function formatSeconds(totalSec: number): string {
   const s = Math.max(0, Math.floor(totalSec));
@@ -72,7 +55,7 @@ export default function RunDevPlayPage({
   const [squad, setSquad] = useState<RunDevSquad | null>(null);
   const [session, setSession] = useState<RunDevSession | null>(null);
   const [expiresAt, setExpiresAt] = useState<number | null>(null);
-  const [relayConfig, setRelayConfig] = useState<PublicRelayConfig | null>(null);
+  const [quizQuestions, setQuizQuestions] = useState<RunDevQuizQuestionPublic[]>([]);
 
   // Round inputs
   const [round1Url, setRound1Url] = useState("");
@@ -128,7 +111,11 @@ export default function RunDevPlayPage({
       const res = await fetch("/api/rundev/session", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "start", eventId, teamCode: code }),
+        body: JSON.stringify({
+          action: "start",
+          eventId,
+          teamCode: code,
+        }),
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
@@ -138,8 +125,8 @@ export default function RunDevPlayPage({
       setSquad(data.squad);
       setSession(data.session);
       setExpiresAt(data.expiresAt);
-      if (data.relayConfig) {
-        setRelayConfig(data.relayConfig);
+      if (Array.isArray(data.quizQuestions)) {
+        setQuizQuestions(data.quizQuestions);
       }
     } catch {
       setErrorMsg("Network error starting relay session.");
@@ -148,7 +135,7 @@ export default function RunDevPlayPage({
     }
   };
 
-  const handleSubmitRound = async (roundNum: number, roundType: RelayRoundType) => {
+  const handleSubmitRound = async (round: 1 | 2 | 3 | 4) => {
     if (!session) return;
     setErrorMsg(null);
     setSubmitting(true);
@@ -158,15 +145,15 @@ export default function RunDevPlayPage({
         action: "submitRound",
         eventId,
         teamCode: session.teamCode,
-        round: roundNum,
+        round,
       };
-      if (roundType === "design_url") payload.url = round1Url;
-      if (roundType === "notes_confirm") {
-        payload.notes = round2Notes;
+      if (round === 1) payload.round1Url = round1Url;
+      if (round === 2) {
+        payload.round2Notes = round2Notes;
         payload.confirmed = round2Confirmed;
       }
-      if (roundType === "live_url") payload.url = round3LiveUrl;
-      if (roundType === "quiz") payload.answers = quizAnswers;
+      if (round === 3) payload.round3LiveUrl = round3LiveUrl;
+      if (round === 4) payload.answers = quizAnswers;
 
       const res = await fetch("/api/rundev/session", {
         method: "POST",
@@ -177,6 +164,9 @@ export default function RunDevPlayPage({
 
       if (data.session) {
         setSession(data.session);
+      }
+      if (Array.isArray(data.quizQuestions)) {
+        setQuizQuestions(data.quizQuestions);
       }
 
       if (!data.success) {
@@ -204,81 +194,80 @@ export default function RunDevPlayPage({
           </Link>
 
           {session && !session.finishedAt && (
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg bg-surface-card border border-border-subtle text-sm font-heading font-semibold tabular-nums text-text-primary shadow-xs">
-              <Clock className="w-4 h-4 text-[#4285F4]" />
-              <span>{formatSeconds(remainingSeconds)}</span>
+            <div
+              className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold tabular-nums border ${
+                remainingSeconds <= 300
+                  ? "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800"
+                  : "bg-surface-card text-text-primary border-border-subtle"
+              }`}
+            >
+              <Clock className="w-4 h-4 text-[#1a73e8]" />
+              <span>{formatSeconds(remainingSeconds)} remaining</span>
             </div>
           )}
         </div>
 
-        {/* Header */}
-        <div className="rounded-2xl border border-border-subtle bg-surface-card p-6 sm:p-8 shadow-xs">
-          <p className="text-xs font-medium uppercase tracking-wider text-text-tertiary">
-            GDG on Campus BPPIMT • Single-Laptop Relay
-          </p>
-          <h1 className="font-heading text-2xl sm:text-3xl font-bold text-text-primary tracking-tight mt-1">
-            GDG Run Dev — Contest Portal
-          </h1>
-          <p className="text-sm text-text-secondary mt-1.5">
-            Complete all 4 rounds sequentially on your squad&apos;s designated laptop within the 40-minute cap.
-          </p>
-        </div>
-
         {errorMsg && (
-          <div className="p-4 rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 text-sm flex items-start gap-2.5">
+          <div className="p-4 rounded-xl border border-rose-200 dark:border-rose-900 bg-rose-50/90 dark:bg-rose-950/40 text-rose-800 dark:text-rose-200 text-sm flex items-start gap-2.5">
             <ShieldAlert className="w-4 h-4 mt-0.5 flex-shrink-0" />
             <span>{errorMsg}</span>
           </div>
         )}
 
-        {/* Team Code Login */}
         {!session ? (
-          <form
-            onSubmit={handleStart}
-            className="rounded-2xl border border-border-subtle bg-surface-card p-6 sm:p-8 shadow-xs space-y-4"
-          >
+          /* Team Code Login Gate */
+          <div className="rounded-2xl border border-border-subtle bg-surface-card p-6 sm:p-8 shadow-xs space-y-5">
             <div>
-              <label className="block text-sm font-medium text-text-primary mb-1.5">
-                Squad Team Code
-              </label>
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-blue-50 dark:bg-blue-950/50 text-[#1a73e8] dark:text-[#8ab4f8] border border-blue-200 dark:border-blue-900">
+                GDG Run Dev • 4-Round Relay Portal
+              </span>
+              <h1 className="font-heading text-2xl sm:text-3xl font-bold text-text-primary mt-3">
+                Enter Your Squad Team Code
+              </h1>
+              <p className="text-sm text-text-secondary mt-1.5">
+                Only 1 laptop per squad should log in. Your organizer must mark your squad as checked in at the venue before the 40-minute relay clock starts.
+              </p>
+            </div>
+
+            <form onSubmit={handleStart} className="flex flex-col sm:flex-row gap-3">
               <input
                 type="text"
                 value={teamCodeInput}
                 onChange={(e) => setTeamCodeInput(e.target.value.toUpperCase())}
-                placeholder="e.g. RUN-A1B2"
-                className="w-full sm:max-w-xs px-4 py-2.5 rounded-lg border border-border-strong bg-surface-page text-text-primary font-mono text-sm uppercase focus:outline-none focus:ring-2 focus:ring-primary/30"
+                placeholder="Team Code (e.g. RUN-4A9B)"
+                className="flex-1 px-4 py-2.5 rounded-lg border border-border-strong bg-surface-page text-text-primary text-sm font-mono uppercase tracking-wider"
               />
-              <p className="text-xs text-text-tertiary mt-1.5">
-                Your squad must be checked in at the venue desk before starting the clock.
-              </p>
-            </div>
-            <button
-              type="submit"
-              disabled={starting}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#1a73e8] hover:bg-[#1557b0] text-white text-sm font-medium transition-colors cursor-pointer disabled:opacity-60"
-            >
-              {starting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4" />}
-              <span>Start / Resume Relay</span>
-            </button>
-          </form>
+              <button
+                type="submit"
+                disabled={starting}
+                className="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-lg bg-[#1a73e8] hover:bg-[#1557b0] text-white text-sm font-medium transition-colors cursor-pointer disabled:opacity-60"
+              >
+                {starting ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Play className="w-4 h-4" />
+                )}
+                <span>Start / Resume Relay</span>
+              </button>
+            </form>
+          </div>
         ) : session.finishedAt ? (
-          /* Completed Summary */
-          <div className="rounded-2xl border border-emerald-200 dark:border-emerald-800/60 bg-surface-card p-6 sm:p-8 shadow-xs space-y-6 text-center">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60 text-xs font-medium">
-              <Trophy className="w-4 h-4" />
-              <span>Relay Completed</span>
+          /* Relay Completed Summary */
+          <div className="rounded-2xl border border-emerald-200 dark:border-emerald-900 bg-surface-card p-6 sm:p-8 shadow-xs text-center space-y-5">
+            <div className="w-14 h-14 mx-auto rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 flex items-center justify-center">
+              <Trophy className="w-7 h-7" />
             </div>
-
             <div>
-              <h2 className="font-heading text-2xl sm:text-3xl font-bold text-text-primary">
-                {session.teamName} ({session.teamCode})
+              <h2 className="font-heading text-2xl font-bold text-text-primary">
+                Relay Completed — {session.teamName}
               </h2>
               <p className="text-sm text-text-secondary mt-1">
-                Official Time:{" "}
-                <span className="font-semibold text-text-primary tabular-nums">
-                  {formatSeconds(finishedDurationSec)}
-                </span>{" "}
-                • Quiz Score: {session.round4Score}/10
+                Team Code: <span className="font-mono font-semibold">{session.teamCode}</span> •
+                Your submissions have been recorded for organizer evaluation.
+              </p>
+              <p className="text-lg font-heading font-bold text-[#34A853] mt-2 tabular-nums">
+                Official Time: {formatSeconds(finishedDurationSec)}
+                {session.penaltySeconds > 0 ? ` (includes +${session.penaltySeconds}s penalty)` : ""}
               </p>
             </div>
 
@@ -331,14 +320,13 @@ export default function RunDevPlayPage({
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                {(relayConfig?.rounds || []).map((r, idx) => {
-                  const roundNum = idx + 1;
-                  const Icon = ROUND_ICONS[r.type] || HelpCircle;
-                  const done = session.currentRound > roundNum;
-                  const active = session.currentRound === roundNum;
+                {ROUND_META.map((r) => {
+                  const Icon = r.icon;
+                  const done = session.currentRound > r.num;
+                  const active = session.currentRound === r.num;
                   return (
                     <div
-                      key={r.id}
+                      key={r.num}
                       className={`p-3 rounded-xl border text-left transition-colors ${
                         done
                           ? "border-emerald-300 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/30"
@@ -349,7 +337,7 @@ export default function RunDevPlayPage({
                     >
                       <div className="flex items-center justify-between mb-1">
                         <span className="text-[11px] font-medium text-text-tertiary">
-                          Round {roundNum}
+                          Round {r.num}
                         </span>
                         {done ? (
                           <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
@@ -358,6 +346,7 @@ export default function RunDevPlayPage({
                         )}
                       </div>
                       <p className="text-xs font-semibold text-text-primary">{r.title}</p>
+                      <p className="text-[11px] text-text-secondary">{r.subtitle}</p>
                     </div>
                   );
                 })}
@@ -365,190 +354,168 @@ export default function RunDevPlayPage({
             </div>
 
             {/* Active Round Panel */}
-            {(() => {
-              const activeRound = relayConfig?.rounds?.[session.currentRound - 1];
-              if (!activeRound) {
-                return (
-                  <div className="rounded-2xl border border-border-subtle bg-surface-card p-6 text-sm text-text-secondary">
-                    No rounds configured for this event yet.
-                  </div>
-                );
-              }
-              const isLast =
-                session.currentRound >= (relayConfig?.rounds?.length || 1);
-              const nextLabel = isLast
-                ? "Submit & Finish Relay"
-                : `Submit & Unlock Round ${session.currentRound + 1}`;
-              const questions = activeRound.publicQuestions || [];
-
-              return (
-                <div className="rounded-2xl border border-border-subtle bg-surface-card p-6 sm:p-8 shadow-xs space-y-5">
+            <div className="rounded-2xl border border-border-subtle bg-surface-card p-6 sm:p-8 shadow-xs space-y-5">
+              {session.currentRound === 1 && (
+                <>
                   <div>
                     <h3 className="font-heading text-xl font-bold text-text-primary">
-                      Round {session.currentRound}: {activeRound.title}
+                      Round 1: Material Sketch (UI/UX Wireframe)
                     </h3>
-                    {activeRound.brief && (
-                      <p className="text-sm text-text-secondary mt-1 whitespace-pre-line">
-                        {activeRound.brief}
-                      </p>
+                    <p className="text-sm text-text-secondary mt-1">
+                      Design your 2-screen clickable wireframe in Figma or Excalidraw and paste the link below to unlock Round 2.
+                    </p>
+                  </div>
+                  <input
+                    type="url"
+                    value={round1Url}
+                    onChange={(e) => setRound1Url(e.target.value)}
+                    placeholder="https://www.figma.com/file/... or https://excalidraw.com/..."
+                    className="w-full px-4 py-2.5 rounded-lg border border-border-strong bg-surface-page text-text-primary text-sm"
+                  />
+                  <button
+                    type="button"
+                    disabled={submitting}
+                    onClick={() => handleSubmitRound(1)}
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#1a73e8] hover:bg-[#1557b0] text-white text-sm font-medium transition-colors cursor-pointer disabled:opacity-60"
+                  >
+                    {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
+                    <span>Verify Design &amp; Unlock Round 2</span>
+                  </button>
+                </>
+              )}
+
+              {session.currentRound === 2 && (
+                <>
+                  <div>
+                    <h3 className="font-heading text-xl font-bold text-text-primary">
+                      Round 2: Gemini Forge (Vibecoding)
+                    </h3>
+                    <p className="text-sm text-text-secondary mt-1">
+                      Build the functional frontend + mock API prototype on this laptop from Round 1&apos;s wireframe.
+                    </p>
+                  </div>
+                  <textarea
+                    rows={3}
+                    value={round2Notes}
+                    onChange={(e) => setRound2Notes(e.target.value)}
+                    placeholder="Briefly describe your implemented components / local build..."
+                    className="w-full px-4 py-2.5 rounded-lg border border-border-strong bg-surface-page text-text-primary text-sm"
+                  />
+                  <label className="flex items-center gap-2 text-sm text-text-secondary cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={round2Confirmed}
+                      onChange={(e) => setRound2Confirmed(e.target.checked)}
+                      className="rounded border-border-strong"
+                    />
+                    <span>I confirm the prototype runs locally and matches the 4 wireframe specs.</span>
+                  </label>
+                  <button
+                    type="button"
+                    disabled={submitting}
+                    onClick={() => handleSubmitRound(2)}
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#1a73e8] hover:bg-[#1557b0] text-white text-sm font-medium transition-colors cursor-pointer disabled:opacity-60"
+                  >
+                    {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
+                    <span>Confirm Prototype &amp; Unlock Round 3</span>
+                  </button>
+                </>
+              )}
+
+              {session.currentRound === 3 && (
+                <>
+                  <div>
+                    <h3 className="font-heading text-xl font-bold text-text-primary">
+                      Round 3: Cloud Run (Deploy &amp; Ship)
+                    </h3>
+                    <p className="text-sm text-text-secondary mt-1">
+                      Deploy your prototype live (Vercel, Firebase Hosting, or Cloud Run). We automatically verify live HTTP reachability before unlocking the Final Quiz.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Globe className="w-4 h-4 text-text-tertiary flex-shrink-0" />
+                    <input
+                      type="url"
+                      value={round3LiveUrl}
+                      onChange={(e) => setRound3LiveUrl(e.target.value)}
+                      placeholder="https://your-prototype.vercel.app"
+                      className="w-full px-4 py-2.5 rounded-lg border border-border-strong bg-surface-page text-text-primary text-sm"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    disabled={submitting}
+                    onClick={() => handleSubmitRound(3)}
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#1a73e8] hover:bg-[#1557b0] text-white text-sm font-medium transition-colors cursor-pointer disabled:opacity-60"
+                  >
+                    {submitting ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <QrCode className="w-4 h-4" />
                     )}
-                    {activeRound.hint && (
-                      <p className="text-xs text-text-tertiary mt-1.5">
-                        Hint: {activeRound.hint}
-                      </p>
-                    )}
+                    <span>Verify Live URL &amp; Unlock Final Quiz</span>
+                  </button>
+                </>
+              )}
+
+              {session.currentRound === 4 && (
+                <div className="relative space-y-5">
+                  <div>
+                    <h3 className="font-heading text-xl font-bold text-text-primary">
+                      Round 4: GCP Gauntlet (Final Tech Quiz)
+                    </h3>
+                    <p className="text-sm text-text-secondary mt-1">
+                      Answer all 10 questions and submit to stop your official relay clock.
+                    </p>
                   </div>
 
-                  {activeRound.type === "design_url" && (
-                    <>
-                      <input
-                        type="url"
-                        value={round1Url}
-                        onChange={(e) => setRound1Url(e.target.value)}
-                        placeholder="https://www.figma.com/file/... or https://excalidraw.com/..."
-                        className="w-full px-4 py-2.5 rounded-lg border border-border-strong bg-surface-page text-text-primary text-sm"
-                      />
-                      <button
-                        type="button"
-                        disabled={submitting}
-                        onClick={() => handleSubmitRound(session.currentRound, "design_url")}
-                        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#1a73e8] hover:bg-[#1557b0] text-white text-sm font-medium transition-colors cursor-pointer disabled:opacity-60"
+                  <div className="space-y-4">
+                    {quizQuestions.map((q, idx) => (
+                      <div
+                        key={q.id}
+                        className="p-4 rounded-xl border border-border-subtle bg-surface-page space-y-2.5"
                       >
-                        {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
-                        <span>{nextLabel}</span>
-                      </button>
-                    </>
-                  )}
-
-                  {activeRound.type === "notes_confirm" && (
-                    <>
-                      <textarea
-                        rows={3}
-                        value={round2Notes}
-                        onChange={(e) => setRound2Notes(e.target.value)}
-                        placeholder="Briefly describe your implemented components / local build..."
-                        className="w-full px-4 py-2.5 rounded-lg border border-border-strong bg-surface-page text-text-primary text-sm"
-                      />
-                      <label className="flex items-center gap-2 text-sm text-text-secondary cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={round2Confirmed}
-                          onChange={(e) => setRound2Confirmed(e.target.checked)}
-                          className="rounded border-border-strong"
-                        />
-                        <span>I confirm the prototype is ready on this laptop.</span>
-                      </label>
-                      <button
-                        type="button"
-                        disabled={submitting}
-                        onClick={() => handleSubmitRound(session.currentRound, "notes_confirm")}
-                        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#1a73e8] hover:bg-[#1557b0] text-white text-sm font-medium transition-colors cursor-pointer disabled:opacity-60"
-                      >
-                        {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
-                        <span>{nextLabel}</span>
-                      </button>
-                    </>
-                  )}
-
-                  {activeRound.type === "live_url" && (
-                    <>
-                      <div className="flex items-center gap-2">
-                        <Globe className="w-4 h-4 text-text-tertiary shrink-0" />
-                        <input
-                          type="url"
-                          value={round3LiveUrl}
-                          onChange={(e) => setRound3LiveUrl(e.target.value)}
-                          placeholder="https://your-app.vercel.app"
-                          className="w-full px-4 py-2.5 rounded-lg border border-border-strong bg-surface-page text-text-primary text-sm"
-                        />
-                      </div>
-                      <button
-                        type="button"
-                        disabled={submitting}
-                        onClick={() => handleSubmitRound(session.currentRound, "live_url")}
-                        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#1a73e8] hover:bg-[#1557b0] text-white text-sm font-medium transition-colors cursor-pointer disabled:opacity-60"
-                      >
-                        {submitting ? (
-                          <Loader2 className="w-4 h-4 animate-spin" />
-                        ) : (
-                          <QrCode className="w-4 h-4" />
-                        )}
-                        <span>{nextLabel}</span>
-                      </button>
-                    </>
-                  )}
-
-                  {activeRound.type === "quiz" && (
-                    <div className="relative space-y-5">
-                      {lockRemainingSec > 0 && (
-                        <div className="p-5 rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200 flex items-center gap-3">
-                          <Lock className="w-5 h-5 shrink-0" />
-                          <div>
-                            <p className="text-sm font-semibold">
-                              Quiz locked — retry in {lockRemainingSec}s
-                            </p>
-                            <p className="text-xs opacity-80">
-                              Review your answers while the cooldown timer clears.
-                            </p>
-                          </div>
+                        <p className="text-xs font-medium text-text-tertiary">
+                          Q{idx + 1} • {q.topic}
+                        </p>
+                        <p className="text-sm font-semibold text-text-primary">{q.question}</p>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          {q.options.map((opt, oIdx) => {
+                            const selected = quizAnswers[q.id] === oIdx;
+                            return (
+                              <button
+                                key={oIdx}
+                                type="button"
+                                onClick={() =>
+                                  setQuizAnswers((prev) => ({ ...prev, [q.id]: oIdx }))
+                                }
+                                className={`p-2.5 rounded-lg border text-left text-xs transition-colors cursor-pointer ${
+                                  selected
+                                    ? "border-[#1a73e8] bg-blue-50 dark:bg-blue-950/40 text-[#1a73e8] dark:text-[#8ab4f8] font-medium"
+                                    : "border-border-subtle bg-surface-card text-text-secondary hover:border-border-strong"
+                                }`}
+                              >
+                                {opt}
+                              </button>
+                            );
+                          })}
                         </div>
-                      )}
-
-                      <div className="space-y-4">
-                        {questions.map((q, idx) => (
-                          <div
-                            key={q.id}
-                            className="p-4 rounded-xl border border-border-subtle bg-surface-page space-y-2.5"
-                          >
-                            {q.topic && (
-                              <p className="text-xs font-medium text-text-tertiary">
-                                Q{idx + 1} • {q.topic}
-                              </p>
-                            )}
-                            <p className="text-sm font-semibold text-text-primary">
-                              {!q.topic ? `Q${idx + 1}. ` : ""}
-                              {q.question}
-                            </p>
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                              {q.options.map((opt, oIdx) => {
-                                const selected = quizAnswers[q.id] === oIdx;
-                                return (
-                                  <button
-                                    key={oIdx}
-                                    type="button"
-                                    disabled={lockRemainingSec > 0}
-                                    onClick={() =>
-                                      setQuizAnswers((prev) => ({ ...prev, [q.id]: oIdx }))
-                                    }
-                                    className={`p-2.5 rounded-lg border text-left text-xs transition-colors cursor-pointer ${
-                                      selected
-                                        ? "border-[#1a73e8] bg-blue-50 dark:bg-blue-950/40 text-[#1a73e8] dark:text-[#8ab4f8] font-medium"
-                                        : "border-border-subtle bg-surface-card text-text-secondary hover:border-border-strong"
-                                    }`}
-                                  >
-                                    {opt}
-                                  </button>
-                                );
-                              })}
-                            </div>
-                          </div>
-                        ))}
                       </div>
+                    ))}
+                  </div>
 
-                      <button
-                        type="button"
-                        disabled={submitting || lockRemainingSec > 0}
-                        onClick={() => handleSubmitRound(session.currentRound, "quiz")}
-                        className="inline-flex items-center gap-2 px-6 py-2.5 rounded-lg bg-[#34A853] hover:bg-[#2d9249] text-white text-sm font-medium transition-colors cursor-pointer disabled:opacity-60"
-                      >
-                        {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
-                        <span>{nextLabel}</span>
-                      </button>
-                    </div>
-                  )}
+                  <button
+                    type="button"
+                    disabled={submitting}
+                    onClick={() => handleSubmitRound(4)}
+                    className="inline-flex items-center gap-2 px-6 py-2.5 rounded-lg bg-[#34A853] hover:bg-[#2d9249] text-white text-sm font-medium transition-colors cursor-pointer disabled:opacity-60"
+                  >
+                    {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
+                    <span>Submit Final Quiz &amp; Stop Clock</span>
+                  </button>
                 </div>
-              );
-            })()}
+              )}
+            </div>
           </div>
         )}
       </div>

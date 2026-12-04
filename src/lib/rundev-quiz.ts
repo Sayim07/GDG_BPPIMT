@@ -130,5 +130,38 @@ export function gradeQuizAnswers(
 
 export const DEFAULT_RELAY_CONFIG: RelayConfig = {
   durationMinutes: 40,
-  rounds: [],
+  round1: {
+    title: "Material Sketch (UI/UX Wireframe)",
+    brief: "Design your 2-screen clickable wireframe in Figma or Excalidraw and paste the link to unlock Round 2.",
+    hint: "Must be a valid figma.com or excalidraw.com link.",
+  },
+  round2: {
+    title: "Gemini Forge (Vibecoding)",
+    brief: "Build the functional frontend + mock API prototype on this laptop from Round 1's wireframe.",
+    hint: "Teammates verify functionality before moving to deployment.",
+  },
+  round3: {
+    title: "Cloud Run (Deploy & Ship)",
+    brief: "Deploy your prototype live (Vercel, Firebase Hosting, or Cloud Run) and submit the live HTTPS URL.",
+    hint: "System automatically verifies HTTP 2xx/3xx reachability.",
+  },
+  round4: {
+    title: "GCP Gauntlet (Final Tech Quiz)",
+    brief: "Score at least 8/10 to stop your official relay clock. Scoring below 8/10 triggers a 20-second screen lock.",
+    hint: "10 technical questions on Google Cloud, Web, Gemini AI, Firebase, Next.js & Git.",
+    passScore: 8,
+    lockSeconds: 20,
+    questions: GCP_GAUNTLET_QUESTIONS.map((q) => ({
+      id: q.id,
+      topic: q.topic,
+      question: q.question,
+      options: [
+        q.options[0] || "",
+        q.options[1] || "",
+        q.options[2] || "",
+        q.options[3] || "",
+      ],
+      correctIndex: q.correctIndex,
+    })),
+  },
 };

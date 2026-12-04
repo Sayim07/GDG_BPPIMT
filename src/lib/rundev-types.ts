@@ -23,18 +23,7 @@ export interface RunDevSession {
   startedAt: string;
   finishedAt?: string;
   penaltySeconds: number;
-  currentRound: number;
-  submissions?: Record<
-    string,
-    {
-      url?: string;
-      notes?: string;
-      score?: number;
-      passed?: boolean;
-      attempts?: number;
-      submittedAt: string;
-    }
-  >;
+  currentRound: 1 | 2 | 3 | 4;
   round1Url?: string;
   round1SubmittedAt?: string;
   round2Notes?: string;

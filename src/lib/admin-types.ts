@@ -18,8 +18,6 @@ export interface RsvpField {
   options?: string[]; // Used when type === "select"
 }
 
-export type RelayRoundType = "design_url" | "notes_confirm" | "live_url" | "quiz";
-
 export interface RelayQuizQuestion {
   id: string;
   topic: string;
@@ -28,20 +26,22 @@ export interface RelayQuizQuestion {
   correctIndex: number;
 }
 
-export interface RelayRound {
-  id: string;
+export interface RelayRoundConfig {
   title: string;
-  type: RelayRoundType;
   brief: string;
   hint?: string;
-  passScore?: number;
-  lockSeconds?: number;
-  questions?: RelayQuizQuestion[];
 }
 
 export interface RelayConfig {
   durationMinutes: number;
-  rounds: RelayRound[];
+  round1: RelayRoundConfig;
+  round2: RelayRoundConfig;
+  round3: RelayRoundConfig;
+  round4: RelayRoundConfig & {
+    passScore: number;
+    lockSeconds: number;
+    questions: RelayQuizQuestion[];
+  };
 }
 
 export interface AdminEvent extends DetailedEvent {

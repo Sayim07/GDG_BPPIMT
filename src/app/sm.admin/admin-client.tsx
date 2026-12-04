@@ -39,8 +39,6 @@ import {
   GOOGLE_APPS_SCRIPT_TEMPLATE,
   RelayConfig,
   RelayQuizQuestion,
-  RelayRound,
-  RelayRoundType,
   RsvpField,
   RsvpFieldType,
   RsvpSubmission,
@@ -364,6 +362,102 @@ export function AdminClient() {
       );
     } finally {
       setTogglingCertId(null);
+    }
+  };
+
+  const handleToggleVisibility = async (ev: AdminEvent) => {
+    const nextHidden = !ev.hiddenOnSite;
+    setEvents((prev) =>
+      prev.map((item) =>
+        item.id === ev.id ? { ...item, hiddenOnSite: nextHidden } : item
+      )
+    );
+    try {
+      await fetch("/api/admin/events", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "toggleVisibility",
+          eventId: ev.id,
+          hiddenOnSite: nextHidden,
+        }),
+      });
+    } catch {
+      setEvents((prev) =>
+        prev.map((item) =>
+          item.id === ev.id ? { ...item, hiddenOnSite: ev.hiddenOnSite } : item
+        )
+      );
+    }
+  };
+
+  const handleToggleRsvpPhase = async (ev: AdminEvent) => {
+    const nextPhase = ev.rsvpPhase === "rsvp_open" ? "registration" : "rsvp_open";
+    setEvents((prev) =>
+      prev.map((item) =>
+        item.id === ev.id ? { ...item, rsvpPhase: nextPhase } : item
+      )
+    );
+    try {
+      await fetch("/api/admin/events", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "toggleRsvpPhase",
+          eventId: ev.id,
+          rsvpPhase: nextPhase,
+        }),
+      });
+    } catch {
+      setEvents((prev) =>
+        prev.map((item) =>
+          item.id === ev.id ? { ...item, rsvpPhase: ev.rsvpPhase } : item
+        )
+      );
+    }
+  };
+
+  const handleToggleCompetition = async (
+    ev: AdminEvent,
+    nextLive: boolean,
+    startAt?: string
+  ) => {
+    setEvents((prev) =>
+      prev.map((item) =>
+        item.id === ev.id
+          ? {
+              ...item,
+              competitionLive: nextLive,
+              competitionStartAt: startAt,
+              rsvpClosed: nextLive ? true : false,
+              rsvpEnabled: nextLive ? false : true,
+            }
+          : item
+      )
+    );
+    try {
+      await fetch("/api/admin/events", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "toggleCompetition",
+          eventId: ev.id,
+          competitionLive: nextLive,
+          competitionStartAt: startAt,
+        }),
+      });
+    } catch {
+      setEvents((prev) =>
+        prev.map((item) =>
+          item.id === ev.id
+            ? {
+                ...item,
+                competitionLive: ev.competitionLive,
+                competitionStartAt: ev.competitionStartAt,
+              }
+            : item
+        )
+      );
     }
   };
 
@@ -933,37 +1027,100 @@ export function AdminClient() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2 pt-2.5 border-t border-zinc-800/10 dark:border-zinc-800">
+        <div className="flex flex-wrap items-center gap-2 pt-2.5 border-t border-zinc-800/10 dark:border-zinc-800">
           <button
             type="button"
-            onClick={() => openEditEvent(ev)}
-            className={`${RETRO_BTN_SECONDARY} flex-1 min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium`}
+            onClick={() => handleToggleVisibility(ev)}
+            className={`flex-1 min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border-[1.5px] text-xs font-medium transition-colors cursor-pointer ${
+              ev.hiddenOnSite
+                ? "border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300"
+                : "border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-300"
+            }`}
           >
-            <Edit3 className="w-3.5 h-3.5" />
-            <span>Edit &amp; Form</span>
+            {ev.hiddenOnSite ? (
+              <>
+                <EyeOff className="w-3.5 h-3.5" />
+                <span>Hidden (Preview Only)</span>
+              </>
+            ) : (
+              <>
+                <Eye className="w-3.5 h-3.5" />
+                <span>Shown on Main Site</span>
+              </>
+            )}
           </button>
+
+          {ev.isRunDev && (
+            <button
+              type="button"
+              onClick={() => handleToggleRsvpPhase(ev)}
+              className={`${RETRO_BTN_SECONDARY} min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium`}
+              title="Switch between Phase A (Registration Only) and Phase B (RSVP + Squad QR)"
+            >
+              <span>
+                {ev.rsvpPhase === "rsvp_open" ? "Phase B: RSVP + QR" : "Phase A: Reg Only"}
+              </span>
+            </button>
+          )}
+
+          {ev.isRunDev && (
+            <button
+              type="button"
+              onClick={() => handleToggleCompetition(ev, !ev.competitionLive, ev.competitionStartAt)}
+              className={`min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border-[1.5px] text-xs font-medium transition-colors cursor-pointer ${
+                ev.competitionLive
+                  ? "border-emerald-400 bg-emerald-600 text-white"
+                  : "border-[#1a73e8] bg-[#1a73e8] text-white hover:bg-[#1557b0]"
+              }`}
+            >
+              <span>{ev.competitionLive ? "Competition Live" : "Start Competition"}</span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => {
               setPreviewEventId(ev.id);
               setActiveTab("preview");
             }}
-            className={`${RETRO_BTN_SECONDARY} flex-1 min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-[#F9F8F4] dark:bg-zinc-800/70`}
+            className={`${RETRO_BTN_SECONDARY} min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-[#F9F8F4] dark:bg-zinc-800/70`}
           >
             <Eye className="w-3.5 h-3.5" />
-            <span>Preview</span>
+            <span>Preview &amp; Test</span>
           </button>
-          {ev.isCustom && !ev.deleteLocked && (
-            <button
-              type="button"
-              onClick={() => handleDeleteEvent(ev.id)}
-              aria-label="Delete event"
-              className="min-h-[38px] px-2.5 py-1.5 rounded-lg border-[1.5px] border-zinc-800/15 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-red-50 dark:hover:bg-red-950/30 text-red-600 dark:text-red-400 transition-colors cursor-pointer"
-            >
-              <Trash2 className="w-4 h-4" />
-            </button>
-          )}
         </div>
+
+        {ev.isRunDev && !ev.competitionLive && (
+          <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-zinc-800/10 dark:border-zinc-800 text-xs">
+            <span className="text-zinc-500 font-medium">Schedule Countdown:</span>
+            <input
+              type="datetime-local"
+              value={(() => {
+                if (!ev.competitionStartAt) return "";
+                const d = new Date(ev.competitionStartAt);
+                if (Number.isNaN(d.getTime())) return "";
+                const pad = (n: number) => String(n).padStart(2, "0");
+                return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+              })()}
+              onChange={(e) => {
+                const val = e.target.value;
+                if (val) {
+                  void handleToggleCompetition(ev, false, new Date(val).toISOString());
+                }
+              }}
+              className="px-2.5 py-1 rounded-lg border border-zinc-800/20 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs"
+            />
+            {ev.competitionStartAt && (
+              <button
+                type="button"
+                onClick={() => void handleToggleCompetition(ev, false, undefined)}
+                className="text-[11px] text-rose-600 hover:underline cursor-pointer"
+              >
+                Clear
+              </button>
+            )}
+          </div>
+        )}
       </div>
     );
   };
@@ -1156,14 +1313,9 @@ export function AdminClient() {
                       ))}
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={openCreateEvent}
-                      className={`${RETRO_BTN_PRIMARY} inline-flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-medium min-h-[40px]`}
-                    >
-                      <Plus className="w-4 h-4" />
-                      <span>New event</span>
-                    </button>
+                    <span className="text-xs text-zinc-500">
+                      Events are managed in codebase — toggle visibility, phase &amp; preview here.
+                    </span>
                   </div>
 
                   {/* Recent / Upcoming Events Section */}
@@ -1652,85 +1804,66 @@ export function AdminClient() {
                           }
                           className="w-4 h-4 accent-[#1a73e8]"
                         />
-                        <span>Enable Relay Contest</span>
+                        <span>Enable 4-Round Relay</span>
                       </label>
                     </div>
                   </div>
 
-                  {/* Dynamic Relay Contest Builder */}
+                  {/* 4-Round GDG Run Dev Relay Config (Pre-configured) */}
                   {editingEvent.isRunDev && (() => {
                     const relay: RelayConfig =
-                      editingEvent.relayConfig && Array.isArray(editingEvent.relayConfig.rounds)
-                        ? editingEvent.relayConfig
-                        : DEFAULT_RELAY_CONFIG;
-
+                      editingEvent.relayConfig || DEFAULT_RELAY_CONFIG;
                     const updateRelay = (next: RelayConfig) =>
                       setEditingEvent({ ...editingEvent, relayConfig: next });
 
-                    const addRound = () => {
-                      const newRound: RelayRound = {
-                        id: `round_${Date.now()}`,
-                        title: `Round ${relay.rounds.length + 1}`,
-                        type: "design_url",
-                        brief: "",
-                        hint: "",
-                      };
-                      updateRelay({ ...relay, rounds: [...relay.rounds, newRound] });
-                    };
-
-                    const updateRound = (idx: number, patch: Partial<RelayRound>) => {
-                      const nextRounds = relay.rounds.map((r, i) =>
-                        i === idx ? { ...r, ...patch } : r
-                      );
-                      updateRelay({ ...relay, rounds: nextRounds });
-                    };
-
-                    const removeRound = (idx: number) => {
+                    const updateRound = (
+                      key: "round1" | "round2" | "round3",
+                      field: "title" | "brief" | "hint",
+                      val: string
+                    ) => {
                       updateRelay({
                         ...relay,
-                        rounds: relay.rounds.filter((_, i) => i !== idx),
+                        [key]: { ...relay[key], [field]: val },
                       });
                     };
 
-                    const moveRound = (idx: number, dir: -1 | 1) => {
-                      const target = idx + dir;
-                      if (target < 0 || target >= relay.rounds.length) return;
-                      const copy = [...relay.rounds];
-                      const [item] = copy.splice(idx, 1);
-                      copy.splice(target, 0, item);
-                      updateRelay({ ...relay, rounds: copy });
+                    const updateQuestion = (
+                      qIdx: number,
+                      patch: Partial<RelayQuizQuestion>
+                    ) => {
+                      const nextQs = relay.round4.questions.map((q, i) =>
+                        i === qIdx ? { ...q, ...patch } : q
+                      );
+                      updateRelay({
+                        ...relay,
+                        round4: { ...relay.round4, questions: nextQs },
+                      });
                     };
 
-                    const addQuizQuestion = (rIdx: number) => {
-                      const r = relay.rounds[rIdx];
+                    const addQuestion = () => {
                       const newQ: RelayQuizQuestion = {
-                        id: `q_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-                        topic: "",
+                        id: `q_${Date.now()}`,
+                        topic: "General",
                         question: "",
                         options: ["", "", "", ""],
                         correctIndex: 0,
                       };
-                      updateRound(rIdx, {
-                        questions: [...(r.questions || []), newQ],
+                      updateRelay({
+                        ...relay,
+                        round4: {
+                          ...relay.round4,
+                          questions: [...relay.round4.questions, newQ],
+                        },
                       });
                     };
 
-                    const updateQuizQuestion = (
-                      rIdx: number,
-                      qIdx: number,
-                      patch: Partial<RelayQuizQuestion>
-                    ) => {
-                      const r = relay.rounds[rIdx];
-                      const nextQs = (r.questions || []).map((q, i) =>
-                        i === qIdx ? { ...q, ...patch } : q
-                      );
-                      updateRound(rIdx, { questions: nextQs });
-                    };
-
-                    const removeQuizQuestion = (rIdx: number, qIdx: number) => {
-                      const r = relay.rounds[rIdx];
-                      updateRound(rIdx, {
-                        questions: (r.questions || []).filter((_, i) => i !== qIdx),
+                    const removeQuestion = (qIdx: number) => {
+                      updateRelay({
+                        ...relay,
+                        round4: {
+                          ...relay.round4,
+                          questions: relay.round4.questions.filter((_, i) => i !== qIdx),
+                        },
                       });
                     };
 
@@ -1739,10 +1872,10 @@ export function AdminClient() {
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div>
                             <h3 className="font-heading text-base font-semibold text-zinc-900 dark:text-zinc-50">
-                              Dynamic Relay Contest Builder
+                              4-Round GDG Run Dev Relay Setup
                             </h3>
                             <p className="text-xs text-zinc-500">
-                              Add any number of rounds, set their type, instructions, and quiz questions. Students see exactly what you build here.
+                              Pre-configured 4-round contest (Material Sketch → Gemini Forge → Cloud Run → GCP Gauntlet). Edit any details if needed.
                             </p>
                           </div>
                           <div className="flex items-center gap-2">
@@ -1762,244 +1895,198 @@ export function AdminClient() {
                               }
                               className="w-20 rounded-xl border border-zinc-800/20 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2.5 py-1.5 text-xs"
                             />
-                            <button
-                              type="button"
-                              onClick={addRound}
-                              className={`${RETRO_BTN_SECONDARY} inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium min-h-[38px]`}
-                            >
-                              <Plus className="w-3.5 h-3.5" />
-                              <span>Add round</span>
-                            </button>
                           </div>
                         </div>
 
-                        {relay.rounds.length === 0 ? (
-                          <div className={`${RETRO_SUBCARD} p-6 text-center text-xs text-zinc-500`}>
-                            No rounds added yet. Click <strong>+ Add round</strong> to create Round 1.
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                          {(
+                            [
+                              { key: "round1", label: "Round 1 (Design / Figma)" },
+                              { key: "round2", label: "Round 2 (Prototype / Build)" },
+                              { key: "round3", label: "Round 3 (Deploy & Ship)" },
+                            ] as const
+                          ).map(({ key, label }) => (
+                            <div key={key} className={`${RETRO_SUBCARD} p-3 space-y-2`}>
+                              <p className="text-xs font-semibold text-[#1a73e8]">{label}</p>
+                              <input
+                                type="text"
+                                value={relay[key].title}
+                                onChange={(e) => updateRound(key, "title", e.target.value)}
+                                placeholder="Round title"
+                                className="w-full rounded-xl border border-zinc-800/20 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2.5 py-1.5 text-xs"
+                              />
+                              <textarea
+                                rows={3}
+                                value={relay[key].brief}
+                                onChange={(e) => updateRound(key, "brief", e.target.value)}
+                                placeholder="What should squads do in this round?"
+                                className="w-full rounded-xl border border-zinc-800/20 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2.5 py-1.5 text-xs"
+                              />
+                              <input
+                                type="text"
+                                value={relay[key].hint || ""}
+                                onChange={(e) => updateRound(key, "hint", e.target.value)}
+                                placeholder="Hint / constraint (optional)"
+                                className="w-full rounded-xl border border-zinc-800/20 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2.5 py-1.5 text-xs"
+                              />
+                            </div>
+                          ))}
+                        </div>
+
+                        {/* Round 4: GCP Gauntlet Quiz */}
+                        <div className={`${RETRO_SUBCARD} p-3.5 space-y-3`}>
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                              <p className="text-xs font-semibold text-[#1a73e8]">
+                                Round 4 (GCP Gauntlet Quiz &amp; Pass Rules)
+                              </p>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <label className="text-[11px] text-zinc-500">Pass Score</label>
+                              <input
+                                type="number"
+                                min={1}
+                                max={Math.max(1, relay.round4.questions.length)}
+                                value={relay.round4.passScore}
+                                onChange={(e) =>
+                                  updateRelay({
+                                    ...relay,
+                                    round4: {
+                                      ...relay.round4,
+                                      passScore: Number(e.target.value) || 1,
+                                    },
+                                  })
+                                }
+                                className="w-16 rounded-xl border border-zinc-800/20 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2 py-1 text-xs"
+                              />
+                              <label className="text-[11px] text-zinc-500">Lock (sec)</label>
+                              <input
+                                type="number"
+                                min={5}
+                                max={300}
+                                value={relay.round4.lockSeconds}
+                                onChange={(e) =>
+                                  updateRelay({
+                                    ...relay,
+                                    round4: {
+                                      ...relay.round4,
+                                      lockSeconds: Number(e.target.value) || 20,
+                                    },
+                                  })
+                                }
+                                className="w-16 rounded-xl border border-zinc-800/20 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2 py-1 text-xs"
+                              />
+                              <button
+                                type="button"
+                                onClick={addQuestion}
+                                className={`${RETRO_BTN_SECONDARY} inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium`}
+                              >
+                                <Plus className="w-3.5 h-3.5" />
+                                <span>Add quiz question</span>
+                              </button>
+                            </div>
                           </div>
-                        ) : (
-                          <div className="space-y-3">
-                            {relay.rounds.map((r, rIdx) => (
-                              <div key={r.id} className={`${RETRO_SUBCARD} p-3.5 space-y-2.5`}>
-                                <div className="flex flex-wrap items-center gap-2">
-                                  <span className="px-2 py-0.5 rounded-lg bg-[#1a73e8]/10 text-[#1a73e8] text-xs font-semibold">
-                                    Round {rIdx + 1}
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <input
+                              type="text"
+                              value={relay.round4.title}
+                              onChange={(e) =>
+                                updateRelay({
+                                  ...relay,
+                                  round4: { ...relay.round4, title: e.target.value },
+                                })
+                              }
+                              placeholder="Round 4 title"
+                              className="rounded-xl border border-zinc-800/20 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2.5 py-1.5 text-xs"
+                            />
+                            <input
+                              type="text"
+                              value={relay.round4.brief}
+                              onChange={(e) =>
+                                updateRelay({
+                                  ...relay,
+                                  round4: { ...relay.round4, brief: e.target.value },
+                                })
+                              }
+                              placeholder="Round 4 instructions"
+                              className="rounded-xl border border-zinc-800/20 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2.5 py-1.5 text-xs"
+                            />
+                          </div>
+
+                          <div className="space-y-2 max-h-96 overflow-y-auto pr-1">
+                            {relay.round4.questions.map((q, qIdx) => (
+                              <div
+                                key={q.id}
+                                className="rounded-xl border border-zinc-800/15 dark:border-zinc-700 bg-white dark:bg-zinc-900/70 p-2.5 space-y-2"
+                              >
+                                <div className="flex items-center gap-2">
+                                  <span className="text-[11px] font-semibold text-zinc-500">
+                                    Q{qIdx + 1}
                                   </span>
                                   <input
                                     type="text"
-                                    value={r.title}
+                                    value={q.topic}
                                     onChange={(e) =>
-                                      updateRound(rIdx, { title: e.target.value })
+                                      updateQuestion(qIdx, { topic: e.target.value })
                                     }
-                                    placeholder="Round title (e.g. Design Sprint)"
-                                    className="flex-1 min-w-[160px] rounded-xl border border-zinc-800/20 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2.5 py-1.5 text-xs"
-                                  />
-                                  <select
-                                    value={r.type}
-                                    onChange={(e) => {
-                                      const nextType = e.target.value as RelayRoundType;
-                                      updateRound(rIdx, {
-                                        type: nextType,
-                                        ...(nextType === "quiz" && !r.questions
-                                          ? { passScore: 1, lockSeconds: 20, questions: [] }
-                                          : {}),
-                                      });
-                                    }}
-                                    className="rounded-xl border border-zinc-800/20 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2.5 py-1.5 text-xs"
-                                  >
-                                    <option value="design_url">Design / Figma URL</option>
-                                    <option value="notes_confirm">Build / Prototype Notes</option>
-                                    <option value="live_url">Live Deployed HTTPS URL</option>
-                                    <option value="quiz">MCQ Quiz</option>
-                                  </select>
-                                  <div className="flex items-center gap-1">
-                                    <button
-                                      type="button"
-                                      onClick={() => moveRound(rIdx, -1)}
-                                      disabled={rIdx === 0}
-                                      className="p-1.5 rounded-lg border border-zinc-800/15 dark:border-zinc-700 disabled:opacity-30"
-                                      title="Move up"
-                                    >
-                                      <ChevronUp className="w-3.5 h-3.5" />
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => moveRound(rIdx, 1)}
-                                      disabled={rIdx === relay.rounds.length - 1}
-                                      className="p-1.5 rounded-lg border border-zinc-800/15 dark:border-zinc-700 disabled:opacity-30"
-                                      title="Move down"
-                                    >
-                                      <ChevronDown className="w-3.5 h-3.5" />
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => removeRound(rIdx)}
-                                      className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/30"
-                                      title="Delete round"
-                                    >
-                                      <Trash2 className="w-3.5 h-3.5" />
-                                    </button>
-                                  </div>
-                                </div>
-
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                                  <textarea
-                                    rows={2}
-                                    value={r.brief}
-                                    onChange={(e) =>
-                                      updateRound(rIdx, { brief: e.target.value })
-                                    }
-                                    placeholder="What should squads do / build / answer in this round?"
-                                    className="rounded-xl border border-zinc-800/20 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2.5 py-1.5 text-xs"
+                                    placeholder="Topic"
+                                    className="w-32 rounded-lg border border-zinc-800/20 dark:border-zinc-700 bg-transparent px-2 py-1 text-xs"
                                   />
                                   <input
                                     type="text"
-                                    value={r.hint || ""}
+                                    value={q.question}
                                     onChange={(e) =>
-                                      updateRound(rIdx, { hint: e.target.value })
+                                      updateQuestion(qIdx, { question: e.target.value })
                                     }
-                                    placeholder="Optional hint or rule (e.g. Must be a valid Figma link)"
-                                    className="rounded-xl border border-zinc-800/20 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2.5 py-1.5 text-xs"
+                                    placeholder="Question text"
+                                    className="flex-1 rounded-lg border border-zinc-800/20 dark:border-zinc-700 bg-transparent px-2 py-1 text-xs"
                                   />
+                                  <button
+                                    type="button"
+                                    onClick={() => removeQuestion(qIdx)}
+                                    className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/30"
+                                    title="Remove question"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
                                 </div>
-
-                                {r.type === "quiz" && (
-                                  <div className="pt-2 border-t border-zinc-800/10 dark:border-zinc-800 space-y-2.5">
-                                    <div className="flex flex-wrap items-center justify-between gap-2">
-                                      <div className="flex flex-wrap items-center gap-2">
-                                        <label className="text-[11px] text-zinc-500">
-                                          Pass Score
-                                        </label>
-                                        <input
-                                          type="number"
-                                          min={1}
-                                          max={Math.max(1, (r.questions || []).length)}
-                                          value={r.passScore || 1}
-                                          onChange={(e) =>
-                                            updateRound(rIdx, {
-                                              passScore: Number(e.target.value) || 1,
-                                            })
-                                          }
-                                          className="w-16 rounded-xl border border-zinc-800/20 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2 py-1 text-xs"
-                                        />
-                                        <label className="text-[11px] text-zinc-500">
-                                          Lock (sec)
-                                        </label>
-                                        <input
-                                          type="number"
-                                          min={5}
-                                          max={300}
-                                          value={r.lockSeconds || 20}
-                                          onChange={(e) =>
-                                            updateRound(rIdx, {
-                                              lockSeconds: Number(e.target.value) || 20,
-                                            })
-                                          }
-                                          className="w-16 rounded-xl border border-zinc-800/20 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2 py-1 text-xs"
-                                        />
-                                      </div>
-                                      <button
-                                        type="button"
-                                        onClick={() => addQuizQuestion(rIdx)}
-                                        className={`${RETRO_BTN_SECONDARY} inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium`}
-                                      >
-                                        <Plus className="w-3.5 h-3.5" />
-                                        <span>Add quiz question</span>
-                                      </button>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                                  {q.options.map((opt, oIdx) => (
+                                    <div key={oIdx} className="flex items-center gap-1.5">
+                                      <input
+                                        type="radio"
+                                        name={`correct_${q.id}`}
+                                        checked={q.correctIndex === oIdx}
+                                        onChange={() =>
+                                          updateQuestion(qIdx, { correctIndex: oIdx })
+                                        }
+                                        title="Mark as correct answer"
+                                        className="accent-[#1a73e8]"
+                                      />
+                                      <input
+                                        type="text"
+                                        value={opt}
+                                        onChange={(e) => {
+                                          const nextOpts = [...q.options] as [
+                                            string,
+                                            string,
+                                            string,
+                                            string,
+                                          ];
+                                          nextOpts[oIdx] = e.target.value;
+                                          updateQuestion(qIdx, { options: nextOpts });
+                                        }}
+                                        placeholder={`Option ${String.fromCharCode(65 + oIdx)}`}
+                                        className="flex-1 rounded-lg border border-zinc-800/20 dark:border-zinc-700 bg-transparent px-2 py-1 text-xs"
+                                      />
                                     </div>
-
-                                    {(r.questions || []).length === 0 ? (
-                                      <p className="text-xs text-zinc-500 italic">
-                                        No quiz questions yet. Click &quot;+ Add quiz question&quot;.
-                                      </p>
-                                    ) : (
-                                      <div className="space-y-2 max-h-80 overflow-y-auto pr-1">
-                                        {(r.questions || []).map((q, qIdx) => (
-                                          <div
-                                            key={q.id}
-                                            className="rounded-xl border border-zinc-800/15 dark:border-zinc-700 bg-white dark:bg-zinc-900/70 p-2.5 space-y-2"
-                                          >
-                                            <div className="flex items-center gap-2">
-                                              <span className="text-[11px] font-semibold text-zinc-500">
-                                                Q{qIdx + 1}
-                                              </span>
-                                              <input
-                                                type="text"
-                                                value={q.topic}
-                                                onChange={(e) =>
-                                                  updateQuizQuestion(rIdx, qIdx, {
-                                                    topic: e.target.value,
-                                                  })
-                                                }
-                                                placeholder="Topic"
-                                                className="w-28 rounded-lg border border-zinc-800/20 dark:border-zinc-700 bg-transparent px-2 py-1 text-xs"
-                                              />
-                                              <input
-                                                type="text"
-                                                value={q.question}
-                                                onChange={(e) =>
-                                                  updateQuizQuestion(rIdx, qIdx, {
-                                                    question: e.target.value,
-                                                  })
-                                                }
-                                                placeholder="Question text"
-                                                className="flex-1 rounded-lg border border-zinc-800/20 dark:border-zinc-700 bg-transparent px-2 py-1 text-xs"
-                                              />
-                                              <button
-                                                type="button"
-                                                onClick={() => removeQuizQuestion(rIdx, qIdx)}
-                                                className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/30"
-                                                title="Remove question"
-                                              >
-                                                <Trash2 className="w-3.5 h-3.5" />
-                                              </button>
-                                            </div>
-                                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                                              {q.options.map((opt, oIdx) => (
-                                                <div key={oIdx} className="flex items-center gap-1.5">
-                                                  <input
-                                                    type="radio"
-                                                    name={`correct_${r.id}_${q.id}`}
-                                                    checked={q.correctIndex === oIdx}
-                                                    onChange={() =>
-                                                      updateQuizQuestion(rIdx, qIdx, {
-                                                        correctIndex: oIdx,
-                                                      })
-                                                    }
-                                                    title="Mark as correct answer"
-                                                    className="accent-[#1a73e8]"
-                                                  />
-                                                  <input
-                                                    type="text"
-                                                    value={opt}
-                                                    onChange={(e) => {
-                                                      const nextOpts = [...q.options] as [
-                                                        string,
-                                                        string,
-                                                        string,
-                                                        string,
-                                                      ];
-                                                      nextOpts[oIdx] = e.target.value;
-                                                      updateQuizQuestion(rIdx, qIdx, {
-                                                        options: nextOpts,
-                                                      });
-                                                    }}
-                                                    placeholder={`Option ${String.fromCharCode(65 + oIdx)}`}
-                                                    className="flex-1 rounded-lg border border-zinc-800/20 dark:border-zinc-700 bg-transparent px-2 py-1 text-xs"
-                                                  />
-                                                </div>
-                                              ))}
-                                            </div>
-                                          </div>
-                                        ))}
-                                      </div>
-                                    )}
-                                  </div>
-                                )}
+                                  ))}
+                                </div>
                               </div>
                             ))}
                           </div>
-                        )}
+                        </div>
                       </div>
                     );
                   })()}

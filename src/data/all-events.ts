@@ -22,6 +22,21 @@ export interface DetailedEvent {
   bannerStyle?: "featured" | "design" | "challenge" | "genai" | "techfest" | "techsprint";
   rsvpClosed?: boolean;
   certificateAvailable?: boolean;
+  hiddenOnSite?: boolean;
+  displayCap?: number;
+  hardCap?: number;
+  isRunDev?: boolean;
+  rsvpPhase?: "registration" | "rsvp_open";
+  competitionLive?: boolean;
+  competitionStartAt?: string;
+  rsvpFields?: {
+    id: string;
+    label: string;
+    type: "text" | "email" | "tel" | "number" | "select" | "textarea" | "checkbox";
+    required: boolean;
+    placeholder?: string;
+    options?: string[];
+  }[];
 }
 
 export const DIRECT_EVENT_RSVP_URL = "https://gdg.community.dev/e/mc349m/";
@@ -29,6 +44,93 @@ export const OFFICIAL_BPPIMT_CHAPTER_URL =
   "https://gdg.community.dev/gdg-on-campus-b-p-poddar-institute-of-management-and-technology-kolkata-india/";
 
 export const ALL_EVENTS: DetailedEvent[] = [
+  // --- GDG RUN DEV (Codebase-configured Flagship Relay Contest) ---
+  {
+    id: "gdg-run-dev-2026",
+    title: "GDG Run Dev — 4-Round Technical Relay",
+    shortDescription:
+      "A high-energy 4-round, single-laptop technical relay contest where 4-member squads design, build, deploy, and conquer the GCP Gauntlet in 40 minutes.",
+    fullDescription: [
+      "GDG Run Dev is our flagship on-campus technical relay contest at BPPIMT. Registered students are paired into balanced 4-member squads (1 Laptop Bringer + 3 teammates) before event day.",
+      "On event day, each checked-in squad competes on a single laptop through 4 sequential rounds under a strict 40-minute timer: Round 1 (Material Sketch — Figma/Excalidraw), Round 2 (Gemini Forge — Prototype Build), Round 3 (Cloud Run — Live HTTPS Deployment), and Round 4 (GCP Gauntlet — 10-question technical quiz with 8/10 pass threshold).",
+      "Register in Phase A to secure your spot. Once squads are allotted, Phase B opens so you can view your squad, Team Code, and QR entry pass."
+    ],
+    highlights: [
+      "Randomized 4-member squad formation (1 Laptop Bringer + 3 teammates)",
+      "40-minute live relay across Design, Vibecoding, Deployment & GCP Quiz",
+      "Real-time leaderboard with automated URL & quiz verification",
+      "Certificates & winner verification for top-performing squads"
+    ],
+    prerequisites: [
+      "At least 1 member per squad brings a charged laptop (indicate during registration)",
+      "Active Google, Figma, and Vercel/GitHub accounts recommended",
+      "Venue QR check-in is mandatory before starting the relay clock"
+    ],
+    date: "2026-12-15",
+    displayDate: "Dec 15, 2026",
+    month: "DEC",
+    day: "15",
+    time: "2:00 – 4:30 PM (IST)",
+    location: "C BLOCK, BPPIMT Campus",
+    venue: "C Block Seminar Hall, B.P. Poddar Institute of Management and Technology, Kolkata",
+    seats: "100 Seats",
+    status: "upcoming",
+    tag: "Technical Relay",
+    registrationType: "Free registration",
+    bannerStyle: "techsprint",
+    rsvpClosed: false,
+    certificateAvailable: false,
+    hiddenOnSite: true,
+    displayCap: 100,
+    hardCap: 120,
+    isRunDev: true,
+    rsvpPhase: "registration",
+    rsvpFields: [
+      {
+        id: "full_name",
+        label: "Full Name",
+        type: "text",
+        required: true,
+        placeholder: "e.g. Sayim Mullick",
+      },
+      {
+        id: "email",
+        label: "Email Address",
+        type: "email",
+        required: true,
+        placeholder: "e.g. sayimmullick@gmail.com",
+      },
+      {
+        id: "phone",
+        label: "WhatsApp / Phone Number",
+        type: "tel",
+        required: true,
+        placeholder: "e.g. 83919XXXXX",
+      },
+      {
+        id: "department",
+        label: "Department",
+        type: "select",
+        required: true,
+        options: ["CSE", "IT", "ECE", "EE", "MCA", "BCA", "Other"],
+      },
+      {
+        id: "year",
+        label: "Academic Year",
+        type: "select",
+        required: true,
+        options: ["1st Year", "2nd Year", "3rd Year", "4th Year", "Passout"],
+      },
+      {
+        id: "laptop_bringer",
+        label: "Will you bring a laptop?",
+        type: "select",
+        required: true,
+        options: ["Yes", "No"],
+      },
+    ],
+  },
+
   // --- UPCOMING EVENT ---
   {
     id: "gdg-bppimt-mc349m",

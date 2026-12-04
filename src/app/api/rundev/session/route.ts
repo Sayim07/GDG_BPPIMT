@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { ALL_EVENTS } from "@/data/all-events";
 import { readAdminStore } from "@/lib/admin-store";
 import { RelayConfig } from "@/lib/admin-types";
 import { getDb } from "@/lib/mongodb";
@@ -15,32 +16,12 @@ function getEventRelayConfig(eventId: string): RelayConfig {
   return ev?.relayConfig || DEFAULT_RELAY_CONFIG;
 }
 
-function toPublicRelayConfig(cfg: RelayConfig) {
-  return {
-    durationMinutes: cfg.durationMinutes || 40,
-    rounds: (cfg.rounds || []).map((r) => ({
-      id: r.id,
-      title: r.title,
-      type: r.type,
-      brief: r.brief,
-      hint: r.hint,
-      passScore: r.passScore,
-      lockSeconds: r.lockSeconds,
-      publicQuestions:
-        r.type === "quiz" ? getPublicQuizQuestions(r.questions || []) : undefined,
-    })),
-  };
-}
-
 function isValidDesignUrl(raw: string): boolean {
   try {
     const u = new URL(raw.trim());
     if (u.protocol !== "https:" && u.protocol !== "http:") return false;
     const host = u.hostname.toLowerCase();
-    return (
-      host.includes("figma.com") ||
-      host.includes("excalidraw.com")
-    );
+    return host.includes("figma.com") || host.includes("excalidraw.com");
   } catch {
     return false;
   }
@@ -105,7 +86,10 @@ export async function GET(request: Request) {
     success: true,
     session,
     expiresAt,
-    relayConfig: toPublicRelayConfig(relayConfig),
+    quizQuestions:
+      session.currentRound >= 4
+        ? getPublicQuizQuestions(relayConfig.round4.questions)
+        : [],
   });
 }
 
@@ -133,6 +117,26 @@ export async function POST(request: Request) {
   const sessionsCol = db.collection<RunDevSession>("rundev_sessions");
 
   if (action === "start") {
+    const store = readAdminStore();
+    const ev =
+      store.events.find((e) => e.id === eventId) ||
+      ALL_EVENTS.find((e) => e.id === eventId);
+    if (ev && ev.isRunDev) {
+      const scheduledInFuture =
+        ev.competitionStartAt && Date.now() < new Date(ev.competitionStartAt).getTime();
+      if (!ev.competitionLive || scheduledInFuture) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: scheduledInFuture
+              ? "Competition countdown is still running. Wait until the scheduled start time."
+              : "Competition has not started yet. Wait for the organizer to start the relay.",
+          },
+          { status: 403 }
+        );
+      }
+    }
+
     const squad = await squadsCol.findOne({ eventId, teamCode }, { projection: { _id: 0 } });
     if (!squad) {
       return NextResponse.json(
@@ -176,7 +180,10 @@ export async function POST(request: Request) {
       squad,
       session: activeSession,
       expiresAt,
-      relayConfig: toPublicRelayConfig(relayConfig),
+      quizQuestions:
+        activeSession.currentRound >= 4
+          ? getPublicQuizQuestions(relayConfig.round4.questions)
+          : [],
     });
   }
 
@@ -219,22 +226,10 @@ export async function POST(request: Request) {
       );
     }
 
-    const rounds = relayConfig.rounds || [];
-    const roundCfg = rounds[round - 1];
-    if (!roundCfg) {
-      return NextResponse.json(
-        { success: false, message: "Round configuration not found for this event." },
-        { status: 400 }
-      );
-    }
-
-    const isLastRound = round >= rounds.length;
-    const nextRound = isLastRound ? round : round + 1;
-    const nowIso = new Date().toISOString();
-
-    if (roundCfg.type === "design_url") {
-      const url = typeof body.url === "string" ? body.url.trim() : "";
-      if (!isValidDesignUrl(url)) {
+    // Round 1: Material Sketch (Figma / Excalidraw URL)
+    if (round === 1) {
+      const round1Url = typeof body.round1Url === "string" ? body.round1Url.trim() : "";
+      if (!isValidDesignUrl(round1Url)) {
         return NextResponse.json(
           {
             success: false,
@@ -243,13 +238,14 @@ export async function POST(request: Request) {
           { status: 400 }
         );
       }
+
       const updated = await sessionsCol.findOneAndUpdate(
         { eventId, teamCode },
         {
           $set: {
-            [`submissions.${roundCfg.id}`]: { url, submittedAt: nowIso },
-            currentRound: nextRound,
-            ...(isLastRound ? { finishedAt: nowIso } : {}),
+            round1Url,
+            round1SubmittedAt: new Date().toISOString(),
+            currentRound: 2,
           },
         },
         { returnDocument: "after", projection: { _id: 0 } }
@@ -257,28 +253,27 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: true, session: updated, expiresAt });
     }
 
-    if (roundCfg.type === "notes_confirm") {
-      const notes = typeof body.notes === "string" ? body.notes.trim() : "";
+    // Round 2: Gemini Forge (Prototype confirmation + notes)
+    if (round === 2) {
+      const round2Notes = typeof body.round2Notes === "string" ? body.round2Notes.trim() : "";
       const confirmed = Boolean(body.confirmed);
-      if (!confirmed || notes.length < 5) {
+      if (!confirmed || round2Notes.length < 5) {
         return NextResponse.json(
           {
             success: false,
-            message: "Please confirm your local build is ready and add brief notes.",
+            message: "Please confirm your local prototype is running and add brief build notes.",
           },
           { status: 400 }
         );
       }
+
       const updated = await sessionsCol.findOneAndUpdate(
         { eventId, teamCode },
         {
           $set: {
-            [`submissions.${roundCfg.id}`]: {
-              notes: notes.slice(0, 600),
-              submittedAt: nowIso,
-            },
-            currentRound: nextRound,
-            ...(isLastRound ? { finishedAt: nowIso } : {}),
+            round2Notes: round2Notes.slice(0, 600),
+            round2SubmittedAt: new Date().toISOString(),
+            currentRound: 3,
           },
         },
         { returnDocument: "after", projection: { _id: 0 } }
@@ -286,9 +281,11 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: true, session: updated, expiresAt });
     }
 
-    if (roundCfg.type === "live_url") {
-      const url = typeof body.url === "string" ? body.url.trim() : "";
-      const check = await checkLiveUrlReachable(url);
+    // Round 3: Cloud Run (Live https:// URL reachability check -> unlocks Round 4 Quiz)
+    if (round === 3) {
+      const round3LiveUrl =
+        typeof body.round3LiveUrl === "string" ? body.round3LiveUrl.trim() : "";
+      const check = await checkLiveUrlReachable(round3LiveUrl);
       if (!check.ok) {
         return NextResponse.json(
           {
@@ -299,108 +296,56 @@ export async function POST(request: Request) {
           { status: 400 }
         );
       }
+
       const updated = await sessionsCol.findOneAndUpdate(
         { eventId, teamCode },
         {
           $set: {
-            [`submissions.${roundCfg.id}`]: { url, submittedAt: nowIso },
-            round3LiveUrl: url,
+            round3LiveUrl,
             round3HttpOk: true,
-            currentRound: nextRound,
-            ...(isLastRound ? { finishedAt: nowIso } : {}),
-          },
-        },
-        { returnDocument: "after", projection: { _id: 0 } }
-      );
-      return NextResponse.json({ success: true, session: updated, expiresAt });
-    }
-
-    if (roundCfg.type === "quiz") {
-      if (session.lockUntil && nowMs < session.lockUntil) {
-        const waitSec = Math.ceil((session.lockUntil - nowMs) / 1000);
-        return NextResponse.json(
-          {
-            success: false,
-            locked: true,
-            lockUntil: session.lockUntil,
-            message: `Cooldown active. Retry in ${waitSec}s.`,
-          },
-          { status: 429 }
-        );
-      }
-
-      const answers =
-        body.answers && typeof body.answers === "object"
-          ? (body.answers as Record<string, number>)
-          : {};
-      const graded = gradeQuizAnswers(
-        answers,
-        roundCfg.questions || [],
-        roundCfg.passScore
-      );
-      const prevAttempts = session.submissions?.[roundCfg.id]?.attempts || 0;
-      const attempts = prevAttempts + 1;
-
-      if (!graded.passed) {
-        const lockMs = (roundCfg.lockSeconds || 20) * 1000;
-        const lockUntil = nowMs + lockMs;
-        const updated = await sessionsCol.findOneAndUpdate(
-          { eventId, teamCode },
-          {
-            $set: {
-              [`submissions.${roundCfg.id}`]: {
-                score: graded.score,
-                passed: false,
-                attempts,
-                submittedAt: nowIso,
-              },
-              round4Score: graded.score,
-              round4Passed: false,
-              round4Attempts: attempts,
-              lockUntil,
-            },
-          },
-          { returnDocument: "after", projection: { _id: 0 } }
-        );
-        return NextResponse.json(
-          {
-            success: false,
-            locked: true,
-            lockUntil,
-            score: graded.score,
-            total: graded.total,
-            session: updated,
-            message: `Scored ${graded.score}/${graded.total}. Need ${roundCfg.passScore || graded.total} to pass. Locked for ${roundCfg.lockSeconds || 20}s.`,
-          },
-          { status: 200 }
-        );
-      }
-
-      const updated = await sessionsCol.findOneAndUpdate(
-        { eventId, teamCode },
-        {
-          $set: {
-            [`submissions.${roundCfg.id}`]: {
-              score: graded.score,
-              passed: true,
-              attempts,
-              submittedAt: nowIso,
-            },
-            round4Score: graded.score,
-            round4Passed: true,
-            round4Attempts: attempts,
-            lockUntil: 0,
-            currentRound: nextRound,
-            ...(isLastRound ? { finishedAt: nowIso } : {}),
+            round3SubmittedAt: new Date().toISOString(),
+            currentRound: 4,
           },
         },
         { returnDocument: "after", projection: { _id: 0 } }
       );
       return NextResponse.json({
         success: true,
-        passed: true,
-        score: graded.score,
-        total: graded.total,
+        session: updated,
+        expiresAt,
+        quizQuestions: getPublicQuizQuestions(relayConfig.round4.questions),
+      });
+    }
+
+    // Round 4: GCP Gauntlet (Auto-graded quiz — submits silently without revealing score)
+    if (round === 4) {
+      const answers =
+        body.answers && typeof body.answers === "object"
+          ? (body.answers as Record<string, number>)
+          : {};
+      const graded = gradeQuizAnswers(
+        answers,
+        relayConfig.round4.questions,
+        relayConfig.round4.passScore
+      );
+      const attempts = (session.round4Attempts || 0) + 1;
+
+      const finishedAt = new Date().toISOString();
+      const updated = await sessionsCol.findOneAndUpdate(
+        { eventId, teamCode },
+        {
+          $set: {
+            round4Score: graded.score,
+            round4Passed: true,
+            round4Attempts: attempts,
+            lockUntil: 0,
+            finishedAt,
+          },
+        },
+        { returnDocument: "after", projection: { _id: 0 } }
+      );
+      return NextResponse.json({
+        success: true,
         session: updated,
         expiresAt,
       });

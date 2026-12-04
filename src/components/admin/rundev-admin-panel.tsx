@@ -34,6 +34,7 @@ export function RunDevAdminPanel({ events }: { events: AdminEvent[] }) {
     selectableEvents[0]?.id || ""
   );
   const [laptopFieldId, setLaptopFieldId] = useState("laptop_bringer");
+  const [includeTest, setIncludeTest] = useState(false);
   const [squads, setSquads] = useState<RunDevSquad[]>([]);
   const [sessions, setSessions] = useState<EnrichedSession[]>([]);
   const [loading, setLoading] = useState(false);
@@ -71,7 +72,7 @@ export function RunDevAdminPanel({ events }: { events: AdminEvent[] }) {
       const res = await fetch("/api/admin/rundev/squads", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ eventId: selectedEventId, laptopFieldId }),
+        body: JSON.stringify({ eventId: selectedEventId, laptopFieldId, includeTest }),
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
@@ -206,18 +207,49 @@ export function RunDevAdminPanel({ events }: { events: AdminEvent[] }) {
 
           <div>
             <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
-              Laptop Field ID (RSVP Form)
+              Laptop Question (RSVP Form)
             </label>
-            <input
-              type="text"
-              value={laptopFieldId}
-              onChange={(e) => setLaptopFieldId(e.target.value)}
-              placeholder="laptop_bringer"
-              className="w-full px-3 py-2 rounded-lg border border-zinc-800/20 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs font-mono"
-            />
+            {(() => {
+              const selectedEv = events.find((e) => e.id === selectedEventId);
+              const fields = selectedEv?.rsvpFields || [];
+              if (fields.length > 0) {
+                return (
+                  <select
+                    value={laptopFieldId}
+                    onChange={(e) => setLaptopFieldId(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg border border-zinc-800/20 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs"
+                  >
+                    {fields.map((f) => (
+                      <option key={f.id} value={f.id}>
+                        {f.label} ({f.id})
+                      </option>
+                    ))}
+                  </select>
+                );
+              }
+              return (
+                <input
+                  type="text"
+                  value={laptopFieldId}
+                  onChange={(e) => setLaptopFieldId(e.target.value)}
+                  placeholder="laptop_bringer"
+                  className="w-full px-3 py-2 rounded-lg border border-zinc-800/20 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs font-mono"
+                />
+              );
+            })()}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="space-y-2">
+            <label className="flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-400 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={includeTest}
+                onChange={(e) => setIncludeTest(e.target.checked)}
+                className="w-3.5 h-3.5 accent-[#1a73e8]"
+              />
+              <span>Include Test RSVPs (Preview Testing)</span>
+            </label>
+            <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={handleGenerateSquads}
@@ -241,6 +273,7 @@ export function RunDevAdminPanel({ events }: { events: AdminEvent[] }) {
                 <span>CSV</span>
               </button>
             )}
+            </div>
           </div>
         </div>
 
@@ -307,6 +340,11 @@ export function RunDevAdminPanel({ events }: { events: AdminEvent[] }) {
                         <span>R1 Design</span>
                         <ExternalLink className="w-3 h-3" />
                       </a>
+                    )}
+                    {s.round2Notes && (
+                      <span className="text-zinc-600 dark:text-zinc-400">
+                        R2 Notes: {s.round2Notes}
+                      </span>
                     )}
                     {s.round3LiveUrl && (
                       <a

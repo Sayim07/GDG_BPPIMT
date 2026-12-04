@@ -18,7 +18,7 @@ function isLaptopYes(val: unknown): boolean {
   if (typeof val === "boolean") return val;
   if (typeof val === "string") {
     const normalized = val.trim().toLowerCase();
-    return normalized === "yes" || normalized === "true" || normalized === "1";
+    return normalized === "yes" || normalized.startsWith("yes") || normalized === "true" || normalized === "1";
   }
   return false;
 }
@@ -60,9 +60,13 @@ export async function POST(request: Request) {
     return NextResponse.json({ success: false, message: "Invalid origin" }, { status: 403 });
   }
 
-  let body: { eventId?: string; laptopFieldId?: string };
+  let body: { eventId?: string; laptopFieldId?: string; includeTest?: boolean };
   try {
-    body = (await request.json()) as { eventId?: string; laptopFieldId?: string };
+    body = (await request.json()) as {
+      eventId?: string;
+      laptopFieldId?: string;
+      includeTest?: boolean;
+    };
   } catch {
     return NextResponse.json({ success: false, message: "Invalid JSON" }, { status: 400 });
   }
@@ -72,6 +76,7 @@ export async function POST(request: Request) {
     typeof body.laptopFieldId === "string" && body.laptopFieldId.trim()
       ? body.laptopFieldId.trim()
       : "laptop_bringer";
+  const includeTest = Boolean(body.includeTest);
 
   if (!eventId) {
     return NextResponse.json({ success: false, message: "eventId is required" }, { status: 400 });
@@ -80,7 +85,8 @@ export async function POST(request: Request) {
   const allRsvps = await getMergedRsvps();
   const seenEmails = new Set<string>();
   const eventRsvps = allRsvps.filter((r) => {
-    if (r.eventId !== eventId || r.isTest) return false;
+    if (r.eventId !== eventId) return false;
+    if (!includeTest && r.isTest) return false;
     const emailKey = r.email.trim().toLowerCase();
     if (seenEmails.has(emailKey)) return false;
     seenEmails.add(emailKey);
@@ -89,7 +95,12 @@ export async function POST(request: Request) {
 
   if (eventRsvps.length === 0) {
     return NextResponse.json(
-      { success: false, message: "No non-test registrations found for this event." },
+      {
+        success: false,
+        message: includeTest
+          ? "No registrations found for this event."
+          : "No live (non-test) registrations found. Enable 'Include Test RSVPs' to test with preview entries.",
+      },
       { status: 400 }
     );
   }

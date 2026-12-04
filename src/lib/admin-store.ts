@@ -265,7 +265,7 @@ export async function getMergedPublicEvents(): Promise<AdminEvent[]> {
   const merged: AdminEvent[] = [
     ...customEvents.map(({ sheetUrl: _s, ...rest }) => rest),
     ...staticEvents.filter((e) => !customMap.has(e.id)),
-  ];
+  ].filter((e) => !e.hiddenOnSite);
 
   merged.sort((a, b) => {
     if (a.status !== b.status) {
