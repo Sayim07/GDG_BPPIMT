@@ -34,7 +34,6 @@ export function RunDevAdminPanel({ events }: { events: AdminEvent[] }) {
     selectableEvents[0]?.id || ""
   );
   const [laptopFieldId, setLaptopFieldId] = useState("laptop_bringer");
-  const [includeTest, setIncludeTest] = useState(false);
   const [squads, setSquads] = useState<RunDevSquad[]>([]);
   const [sessions, setSessions] = useState<EnrichedSession[]>([]);
   const [loading, setLoading] = useState(false);
@@ -72,7 +71,7 @@ export function RunDevAdminPanel({ events }: { events: AdminEvent[] }) {
       const res = await fetch("/api/admin/rundev/squads", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ eventId: selectedEventId, laptopFieldId, includeTest }),
+        body: JSON.stringify({ eventId: selectedEventId, laptopFieldId }),
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
@@ -239,17 +238,7 @@ export function RunDevAdminPanel({ events }: { events: AdminEvent[] }) {
             })()}
           </div>
 
-          <div className="space-y-2">
-            <label className="flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-400 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={includeTest}
-                onChange={(e) => setIncludeTest(e.target.checked)}
-                className="w-3.5 h-3.5 accent-[#1a73e8]"
-              />
-              <span>Include Test RSVPs (Preview Testing)</span>
-            </label>
-            <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={handleGenerateSquads}
@@ -273,7 +262,6 @@ export function RunDevAdminPanel({ events }: { events: AdminEvent[] }) {
                 <span>CSV</span>
               </button>
             )}
-            </div>
           </div>
         </div>
 
