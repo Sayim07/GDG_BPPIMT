@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import jsQR from "jsqr";
 import {
   Award,
   CalendarPlus,
@@ -703,24 +704,49 @@ export function AdminClient() {
         }
       });
 
-      if (window.BarcodeDetector) {
-        const detector = new window.BarcodeDetector({ formats: ["qr_code"] });
-        scanTimerRef.current = window.setInterval(async () => {
-          if (!videoRef.current || videoRef.current.readyState < 2) return;
+      const detector = window.BarcodeDetector
+        ? new window.BarcodeDetector({ formats: ["qr_code"] })
+        : null;
+      const offscreenCanvas = document.createElement("canvas");
+      const offscreenCtx = offscreenCanvas.getContext("2d", {
+        willReadFrequently: true,
+      });
+
+      scanTimerRef.current = window.setInterval(async () => {
+        const video = videoRef.current;
+        if (!video || video.readyState < 2 || video.videoWidth === 0) return;
+
+        // 1. Try native BarcodeDetector if supported
+        if (detector) {
           try {
-            const barcodes = await detector.detect(videoRef.current);
+            const barcodes = await detector.detect(video);
             if (barcodes.length > 0 && barcodes[0].rawValue) {
               processAttendanceCode(barcodes[0].rawValue);
+              return;
             }
           } catch {
-            // Ignore frame decode hiccups
+            // Fall through to jsQR
           }
-        }, 450);
-      } else {
-        setCameraError(
-          "Live auto-QR detection is not native on this browser (e.g. iOS Safari). Camera preview is active — use the Ticket ID / Email Check-In box below."
-        );
-      }
+        }
+
+        // 2. Universal jsQR fallback (works on iOS Safari, Android, Desktop)
+        if (offscreenCtx) {
+          const w = video.videoWidth;
+          const h = video.videoHeight;
+          if (offscreenCanvas.width !== w || offscreenCanvas.height !== h) {
+            offscreenCanvas.width = w;
+            offscreenCanvas.height = h;
+          }
+          offscreenCtx.drawImage(video, 0, 0, w, h);
+          const imageData = offscreenCtx.getImageData(0, 0, w, h);
+          const code = jsQR(imageData.data, w, h, {
+            inversionAttempts: "dontInvert",
+          });
+          if (code && code.data) {
+            processAttendanceCode(code.data);
+          }
+        }
+      }, 280);
     } catch {
       setCameraError(
         "Camera permission denied or no camera detected. Use Manual Ticket / Name Check-In below."
@@ -2371,7 +2397,23 @@ export function AdminClient() {
                         muted
                         className="w-full h-full object-cover"
                       />
-                      <div className="pointer-events-none absolute inset-12 border-2 border-dashed border-white/70 rounded-xl" />
+                      {/* Live Scanning Viewfinder Overlay */}
+                      <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-between p-4">
+                        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-black/70 text-white text-xs font-medium backdrop-blur-xs border border-white/15">
+                          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+                          <span>Scanning QR Code...</span>
+                        </div>
+                        <div className="relative w-52 h-52 sm:w-60 sm:h-60">
+                          <span className="absolute top-0 left-0 w-7 h-7 border-t-4 border-l-4 border-[#4285F4] rounded-tl-xl" />
+                          <span className="absolute top-0 right-0 w-7 h-7 border-t-4 border-r-4 border-[#4285F4] rounded-tr-xl" />
+                          <span className="absolute bottom-0 left-0 w-7 h-7 border-b-4 border-l-4 border-[#34A853] rounded-bl-xl" />
+                          <span className="absolute bottom-0 right-0 w-7 h-7 border-b-4 border-r-4 border-[#34A853] rounded-br-xl" />
+                          <div className="absolute inset-x-2 top-1/2 -translate-y-1/2 h-0.5 bg-gradient-to-r from-transparent via-[#4285F4] to-transparent shadow-[0_0_12px_2px_rgba(66,133,244,0.8)] animate-pulse" />
+                        </div>
+                        <span className="text-[11px] text-white/80 bg-black/50 px-2.5 py-0.5 rounded-full">
+                          Align QR inside frame
+                        </span>
+                      </div>
                     </>
                   ) : (
                     <div className="text-center p-6 space-y-3 text-zinc-400">
