@@ -197,6 +197,25 @@ export async function fetchSheetRsvps(appsScriptUrl: string): Promise<RsvpSubmis
   }
 }
 
+const RUNTIME_OVERRIDE_KEYS = new Set([
+  "hiddenOnSite",
+  "rsvpClosed",
+  "rsvpEnabled",
+  "certificateAvailable",
+  "rsvpPhase",
+  "competitionLive",
+  "competitionStartAt",
+  "registrationStartAt",
+  "registrationEndAt",
+  "phase1EndAt",
+  "phase2EndAt",
+  "relayConfig",
+  "sheetUrl",
+  "thumbnailUrl",
+  "thumbnailPosition",
+  "thumbnailFit",
+]);
+
 function mergeEventRecord(
   base: AdminEvent | undefined,
   incoming: Partial<AdminEvent> & { id: string }
@@ -208,6 +227,11 @@ function mergeEventRecord(
   }
   const merged: Record<string, unknown> = { ...anchor };
   for (const [key, val] of Object.entries(incoming)) {
+    // For codebase-managed events (in ALL_EVENTS), only allow runtime toggles/schedules
+    // from DB/Sheet snapshots to override so code changes (date, description, rounds) apply immediately.
+    if (staticFallback && !RUNTIME_OVERRIDE_KEYS.has(key)) {
+      continue;
+    }
     if (val !== undefined && val !== null) {
       if (typeof val === "string" && val.trim() === "" && key !== "thumbnailUrl") {
         continue;
@@ -216,6 +240,14 @@ function mergeEventRecord(
         continue;
       }
       merged[key] = val;
+    }
+  }
+  // Ensure codebase fields from staticFallback always stay fresh even if `base` came from an older snapshot
+  if (staticFallback) {
+    for (const [key, val] of Object.entries(staticFallback)) {
+      if (!RUNTIME_OVERRIDE_KEYS.has(key) && val !== undefined) {
+        merged[key] = val;
+      }
     }
   }
   return merged as unknown as AdminEvent;

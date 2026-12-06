@@ -74,10 +74,10 @@ export const ALL_EVENTS: DetailedEvent[] = [
       "Active Google, Figma, and Vercel/GitHub accounts recommended",
       "Venue QR check-in is mandatory before starting the relay clock"
     ],
-    date: "2026-12-15",
-    displayDate: "Dec 15, 2026",
+    date: "2026-12-16",
+    displayDate: "Dec 16, 2026",
     month: "DEC",
-    day: "15",
+    day: "16",
     time: "2:00 – 4:30 PM (IST)",
     location: "C BLOCK, BPPIMT Campus",
     venue: "C Block Seminar Hall, B.P. Poddar Institute of Management and Technology, Kolkata",
