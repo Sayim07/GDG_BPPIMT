@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { AdminEvent } from "@/lib/admin-types";
 import { RunDevSession, RunDevSquad } from "@/lib/rundev-types";
+import { CustomSelect } from "@/components/ui/custom-select";
 
 interface EnrichedSession extends RunDevSession {
   totalSeconds: number;
@@ -191,17 +192,17 @@ export function RunDevAdminPanel({ events }: { events: AdminEvent[] }) {
             <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
               Target Event
             </label>
-            <select
+            <CustomSelect
+              variant="retro"
+              label="Target Event"
               value={selectedEventId}
-              onChange={(e) => setSelectedEventId(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg border border-zinc-800/20 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs"
-            >
-              {selectableEvents.map((ev) => (
-                <option key={ev.id} value={ev.id}>
-                  {ev.title}
-                </option>
-              ))}
-            </select>
+              onChange={(nextVal) => setSelectedEventId(nextVal)}
+              className="min-h-[38px] px-3 py-2 text-xs"
+              options={selectableEvents.map((ev) => ({
+                value: ev.id,
+                label: ev.title,
+              }))}
+            />
           </div>
 
           <div>
@@ -213,17 +214,17 @@ export function RunDevAdminPanel({ events }: { events: AdminEvent[] }) {
               const fields = selectedEv?.rsvpFields || [];
               if (fields.length > 0) {
                 return (
-                  <select
+                  <CustomSelect
+                    variant="retro"
+                    label="Laptop Question (RSVP Form)"
                     value={laptopFieldId}
-                    onChange={(e) => setLaptopFieldId(e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg border border-zinc-800/20 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs"
-                  >
-                    {fields.map((f) => (
-                      <option key={f.id} value={f.id}>
-                        {f.label} ({f.id})
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(nextVal) => setLaptopFieldId(nextVal)}
+                    className="min-h-[38px] px-3 py-2 text-xs"
+                    options={fields.map((f) => ({
+                      value: f.id,
+                      label: `${f.label} (${f.id})`,
+                    }))}
+                  />
                 );
               }
               return (

@@ -24,6 +24,7 @@ import {
 import { EventCardBanner } from "@/components/sections/events";
 import { RunDevTicketCard } from "@/components/sections/rundev-ticket-card";
 import { generateQrMatrix, qrMatrixToSvg } from "@/lib/qr-code";
+import { CustomSelect } from "@/components/ui/custom-select";
 
 interface StudentRsvpFlowProps {
   event: AdminEvent;
@@ -801,19 +802,21 @@ export function StudentRsvpFlow({
                         {field.label} {field.required && <span className="text-red-500">*</span>}
                       </label>
                       {field.type === "select" ? (
-                        <select
+                        <CustomSelect
                           value={String(val || "")}
-                          onChange={(e) => handleFieldChange(field.id, e.target.value)}
+                          onChange={(nextVal) => handleFieldChange(field.id, nextVal)}
+                          label={field.label}
+                          placeholder={`Select ${field.label}`}
                           required={field.required}
-                          className="w-full min-h-[44px] px-3 py-2 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-[#1a73e8]"
-                        >
-                          <option value="">Select {field.label}</option>
-                          {(field.options || []).map((opt) => (
-                            <option key={opt} value={opt}>
-                              {opt}
-                            </option>
-                          ))}
-                        </select>
+                          className="min-h-[44px] px-3 py-2 text-sm"
+                          options={[
+                            { value: "", label: `Select ${field.label}` },
+                            ...(field.options || []).map((opt) => ({
+                              value: opt,
+                              label: opt,
+                            })),
+                          ]}
+                        />
                       ) : field.type === "textarea" ? (
                         <textarea
                           rows={3}
