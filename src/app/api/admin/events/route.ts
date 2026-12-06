@@ -138,7 +138,13 @@ export async function POST(request: Request) {
       changes.rsvpClosed = body.competitionLive;
       changes.rsvpEnabled = !body.competitionLive;
     } else {
-      for (const field of ["phase1EndAt", "phase2EndAt", "competitionStartAt"] as const) {
+      for (const field of [
+        "registrationStartAt",
+        "registrationEndAt",
+        "phase1EndAt",
+        "phase2EndAt",
+        "competitionStartAt",
+      ] as const) {
         if (!(field in body)) continue;
         const value = body[field];
         const input = typeof value === "string" ? value.trim() : null;
@@ -158,25 +164,52 @@ export async function POST(request: Request) {
       }
     }
 
-    if (!process.env.MONGODB_URI) {
-      return NextResponse.json(
-        { success: false, message: "A database connection is required to save Run Dev settings." },
-        { status: 503 }
-      );
-    }
-    try {
-      const event = await saveRunDevEventSettings(eventId, changes);
-      if (!event) {
-        return NextResponse.json({ success: false, message: "Run Dev event not found." }, { status: 404 });
+    if (body.action === "toggleCompetition") {
+      if (!process.env.MONGODB_URI) {
+        return NextResponse.json(
+          { success: false, message: "A database connection is required to save Run Dev settings." },
+          { status: 503 }
+        );
       }
-      return NextResponse.json({ success: true, event });
-    } catch (error) {
-      console.error("Failed to save Run Dev competition settings", error);
-      return NextResponse.json(
-        { success: false, message: "Could not save competition settings. Try again." },
-        { status: 503 }
-      );
+      try {
+        const event = await saveRunDevEventSettings(eventId, changes);
+        if (!event) {
+          return NextResponse.json({ success: false, message: "Run Dev event not found." }, { status: 404 });
+        }
+        return NextResponse.json({ success: true, event });
+      } catch (error) {
+        console.error("Failed to save Run Dev competition settings", error);
+        return NextResponse.json(
+          { success: false, message: "Could not save competition settings. Try again." },
+          { status: 503 }
+        );
+      }
     }
+
+    // For schedule updates, support both RunDev and standard events (MongoDB or local/sheet store)
+    const { base, isCustom } = await resolveEventBase(eventId);
+    if (!base) {
+      return NextResponse.json({ success: false, message: "Event not found" }, { status: 404 });
+    }
+    if (base.isRunDev && process.env.MONGODB_URI) {
+      try {
+        const event = await saveRunDevEventSettings(eventId, changes);
+        if (event) return NextResponse.json({ success: true, event });
+      } catch (error) {
+        console.error("Failed to save Run Dev schedule settings", error);
+        return NextResponse.json(
+          { success: false, message: "Could not save schedule settings. Try again." },
+          { status: 503 }
+        );
+      }
+    }
+    const updated: AdminEvent = {
+      ...base,
+      ...changes,
+      isCustom,
+    };
+    const events = await upsertCustomEventAsync(updated);
+    return NextResponse.json({ success: true, event: updated, events });
   }
 
   const { base, isCustom } = await resolveEventBase(eventId);

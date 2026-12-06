@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -24,6 +24,11 @@ import { EventCardBanner } from "@/components/sections/events";
 import { RunDevCompetitionCard } from "@/components/sections/rundev-competition-card";
 import { StudentRsvpFlow } from "@/components/sections/student-rsvp-flow";
 import { GridBackground } from "@/components/ui/grid-background";
+import { PaperFoldCountdown } from "@/components/ui/paper-fold-countdown";
+import {
+  getEventStartCountdown,
+  getRegistrationCountdownState,
+} from "@/lib/rundev-competition";
 
 interface EventDetailViewProps {
   event: AdminEvent;
@@ -42,6 +47,38 @@ export function EventDetailView({ event }: EventDetailViewProps) {
 
   const [activeTab, setActiveTab] = useState<TabKey>("about");
   const [showRsvpForm, setShowRsvpForm] = useState(false);
+  const [countdownNow, setCountdownNow] = useState<number | null>(null);
+
+  useEffect(() => {
+    setCountdownNow(Date.now());
+    if (
+      event.status !== "upcoming" &&
+      !event.registrationStartAt &&
+      !event.registrationEndAt &&
+      !event.phase1EndAt &&
+      !event.phase2EndAt &&
+      !event.competitionStartAt
+    ) {
+      return;
+    }
+    const t = window.setInterval(() => setCountdownNow(Date.now()), 1000);
+    return () => window.clearInterval(t);
+  }, [
+    event.status,
+    event.registrationStartAt,
+    event.registrationEndAt,
+    event.phase1EndAt,
+    event.phase2EndAt,
+    event.competitionStartAt,
+  ]);
+
+  const countdownState =
+    countdownNow !== null ? getRegistrationCountdownState(event, countdownNow) : null;
+  const eventCountdown =
+    countdownNow !== null ? getEventStartCountdown(event, countdownNow) : null;
+  const isBeforeOpen = countdownState?.status === "before_open";
+  const effectiveRsvpClosed =
+    !isBeforeOpen && (isRsvpClosed || countdownState?.status === "ended");
 
   const handleOpenRsvp = () => {
     setShowRsvpForm(true);
@@ -98,18 +135,38 @@ export function EventDetailView({ event }: EventDetailViewProps) {
             )}
             <span
               className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-mono font-black uppercase border-2 border-black shadow-[2.5px_2.5px_0px_0px_#000] ${
-                isRsvpClosed || isPast
+                countdownState?.status === "before_open"
+                  ? "bg-[#4285F4] text-white"
+                  : isRsvpClosed || isPast || countdownState?.status === "ended"
                   ? "bg-zinc-200 dark:bg-zinc-800 text-black dark:text-white"
                   : "bg-[#34A853] text-white"
               }`}
             >
               <span
                 className={`w-2 h-2 rounded-full ${
-                  isRsvpClosed || isPast ? "bg-zinc-400" : "bg-white animate-pulse"
+                  countdownState?.status === "before_open"
+                    ? "bg-white animate-pulse"
+                    : isRsvpClosed || isPast || countdownState?.status === "ended"
+                    ? "bg-zinc-400"
+                    : "bg-white animate-pulse"
                 }`}
               />
-              <span>{isRsvpClosed ? "RSVP Closed" : isPast ? "Concluded Event" : "Upcoming Event"}</span>
+              <span>
+                {countdownState?.status === "before_open"
+                  ? `Opens in ${countdownState.formatted}`
+                  : isRsvpClosed || countdownState?.status === "ended"
+                  ? "RSVP Closed"
+                  : isPast
+                  ? "Concluded Event"
+                  : "Upcoming Event"}
+              </span>
             </span>
+            {countdownState?.status === "open_countdown" && !isRsvpClosed && !isPast && (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-mono font-black uppercase bg-[#FFE600] text-black border-2 border-black shadow-[2.5px_2.5px_0px_0px_#000] tabular-nums">
+                <Clock className="w-3.5 h-3.5" />
+                <span>Closes in {countdownState.formatted}</span>
+              </span>
+            )}
             {hasCertificate ? (
               <Link
                 href={`/certificate?eventId=${event.id}`}
@@ -118,7 +175,7 @@ export function EventDetailView({ event }: EventDetailViewProps) {
                 <Award className="w-3.5 h-3.5 text-yellow-300" />
                 <span>Certificates Open</span>
               </Link>
-            ) : isPast || isRsvpClosed ? (
+            ) : !isBeforeOpen && (isPast || effectiveRsvpClosed) ? (
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-mono font-black uppercase bg-amber-200 dark:bg-amber-900/60 text-amber-900 dark:text-amber-200 border-2 border-black shadow-[2.5px_2.5px_0px_0px_#000]">
                 <Clock className="w-3.5 h-3.5 text-amber-700 dark:text-amber-300" />
                 <span>Certificates Coming Soon</span>
@@ -199,6 +256,25 @@ export function EventDetailView({ event }: EventDetailViewProps) {
           </div>
         </div>
 
+        {/* Dedicated Big Paper-Folding Countdown Section */}
+        {isBeforeOpen ? (
+          <PaperFoldCountdown
+            remainingMs={countdownState.remainingMs}
+            badgeText="REGISTRATION COUNTDOWN"
+            title="Registrations Opening Soon"
+            subtitle={`Opens ${new Date(countdownState.targetIso).toLocaleString()}`}
+            accentColor="amber"
+          />
+        ) : eventCountdown?.status === "upcoming" ? (
+          <PaperFoldCountdown
+            remainingMs={eventCountdown.remainingMs}
+            badgeText="EVENT COUNTDOWN"
+            title="Countdown to Event Day"
+            subtitle={event.displayDate || event.date}
+            accentColor="blue"
+          />
+        ) : null}
+
         {/* Interactive Tabbed Navigation Controls */}
         <section className="space-y-4 pt-2">
           {/* Tab Options Buttons */}
@@ -250,11 +326,20 @@ export function EventDetailView({ event }: EventDetailViewProps) {
                     </h3>
                   </div>
 
-                  <div className="space-y-4 text-xs sm:text-sm md:text-base text-zinc-800 dark:text-zinc-200 leading-relaxed">
+                  <div className="space-y-3 text-xs sm:text-sm md:text-base text-zinc-800 dark:text-zinc-200 leading-relaxed">
                     {event.fullDescription && event.fullDescription.length > 0 ? (
-                      event.fullDescription.map((paragraph, pIdx) => (
-                        <p key={pIdx}>{paragraph}</p>
-                      ))
+                      event.fullDescription.map((paragraph, pIdx) =>
+                        paragraph.startsWith("• Round ") ? (
+                          <div
+                            key={pIdx}
+                            className="px-3.5 py-2.5 rounded-xl border-[1.5px] border-black/80 dark:border-white/60 bg-[#FFFDF7] dark:bg-zinc-800/80 shadow-[2px_2px_0px_0px_#000] dark:shadow-[2px_2px_0px_0px_rgba(255,255,255,0.4)] font-semibold text-black dark:text-zinc-100"
+                          >
+                            {paragraph.replace(/^•\s*/, "")}
+                          </div>
+                        ) : (
+                          <p key={pIdx}>{paragraph}</p>
+                        )
+                      )
                     ) : (
                       <p>{event.shortDescription}</p>
                     )}
@@ -389,21 +474,27 @@ export function EventDetailView({ event }: EventDetailViewProps) {
           <div className="p-5 sm:p-8 rounded-2xl border-[2.5px] border-black dark:border-white/90 bg-[#E8F0FE] dark:bg-[#1a2538] shadow-[6px_6px_0px_0px_#000] dark:shadow-[6px_6px_0px_0px_rgba(255,255,255,0.85)] flex flex-col md:flex-row items-start md:items-center justify-between gap-5">
             <div>
               <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded text-[10px] font-mono font-black uppercase bg-[#FFE600] text-black border-[1.5px] border-black shadow-[1.5px_1.5px_0px_0px_#000] mb-2">
-                {isRsvpClosed
+                {isBeforeOpen
+                  ? "RSVP STATUS: COMING SOON"
+                  : effectiveRsvpClosed
                   ? "RSVP STATUS: CLOSED"
                   : isPast
                   ? "ARCHIVE STATUS: CONCLUDED"
                   : "STATUS: ACTION REQUIRED"}
               </div>
               <h3 className="font-heading text-lg sm:text-2xl font-black text-black dark:text-white uppercase tracking-tight">
-                {isRsvpClosed
+                {isBeforeOpen
+                  ? "Registrations Opening Soon"
+                  : effectiveRsvpClosed
                   ? "Event Registrations Closed"
                   : isPast
                   ? "Official Event Recap & Details"
                   : "Secure Your Seat Today"}
               </h3>
               <p className="text-xs sm:text-sm text-zinc-700 dark:text-zinc-300 font-medium mt-1 max-w-xl">
-                {hasCertificate
+                {isBeforeOpen
+                  ? `Registrations will open on ${new Date(countdownState.targetIso).toLocaleString()}. Come back once the timer finishes to grab your seat.`
+                  : hasCertificate
                   ? "Event has concluded. Attendees who checked in can now verify and download their official Event Certificate."
                   : isPast
                   ? "Explore the official session recap, highlights, and resources on the GDG Community platform."
@@ -412,7 +503,12 @@ export function EventDetailView({ event }: EventDetailViewProps) {
             </div>
 
             <div className="w-full md:w-auto flex flex-col sm:flex-row items-stretch sm:items-center gap-3 flex-shrink-0">
-              {isRsvpClosed ? (
+              {isBeforeOpen ? (
+                <div className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl border-[2.5px] border-black bg-[#4285F4] text-white font-mono font-black text-xs sm:text-sm uppercase tracking-wider shadow-[3px_3px_0px_0px_#000] select-none tabular-nums">
+                  <Clock className="w-4 h-4" />
+                  <span>Opens in {countdownState.formatted}</span>
+                </div>
+              ) : effectiveRsvpClosed ? (
                 <>
                   {/* RSVP Closed Button */}
                   <div className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl border-[2.5px] border-black bg-zinc-200 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 font-mono font-black text-xs sm:text-sm uppercase tracking-wider shadow-[3px_3px_0px_0px_#000] cursor-not-allowed select-none">
@@ -461,7 +557,7 @@ export function EventDetailView({ event }: EventDetailViewProps) {
         </div>
 
         {/* Inline Student RSVP Form & QR Pass on Main Website */}
-        {!isRsvpClosed && showRsvpForm && (
+        {!effectiveRsvpClosed && !isBeforeOpen && showRsvpForm && (
           <div id="rsvp-form" className="pt-2">
             <StudentRsvpFlow event={event} />
           </div>
