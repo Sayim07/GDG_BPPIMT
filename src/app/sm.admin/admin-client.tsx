@@ -1124,11 +1124,11 @@ export function AdminClient() {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 pt-2.5 border-t border-zinc-800/10 dark:border-zinc-800">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2.5 border-t border-zinc-800/10 dark:border-zinc-800">
           <button
             type="button"
             onClick={() => handleToggleVisibility(ev)}
-            className={`flex-1 min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border-[1.5px] text-xs font-medium transition-colors cursor-pointer ${
+            className={`min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border-[1.5px] text-xs font-medium transition-colors cursor-pointer ${
               ev.hiddenOnSite
                 ? "border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300"
                 : "border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-300"
@@ -1136,12 +1136,12 @@ export function AdminClient() {
           >
             {ev.hiddenOnSite ? (
               <>
-                <EyeOff className="w-3.5 h-3.5" />
+                <EyeOff className="w-3.5 h-3.5 shrink-0" />
                 <span>Hidden (Preview Only)</span>
               </>
             ) : (
               <>
-                <Eye className="w-3.5 h-3.5" />
+                <Eye className="w-3.5 h-3.5 shrink-0" />
                 <span>Shown on Main Site</span>
               </>
             )}
@@ -1173,7 +1173,9 @@ export function AdminClient() {
                   : "border-[#1a73e8] bg-[#1a73e8] text-white hover:bg-[#1557b0]"
               }`}
             >
-              <span>{savingRelay && relaySave.eventId === ev.id ? "Saving Relay Settings..." : competitionLabel}</span>
+              <span>
+                {savingRelay && relaySave.eventId === ev.id ? "Saving Relay Settings..." : competitionLabel}
+              </span>
             </button>
           )}
 
@@ -1185,7 +1187,7 @@ export function AdminClient() {
             }}
             className={`${RETRO_BTN_SECONDARY} min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-[#F9F8F4] dark:bg-zinc-800/70`}
           >
-            <Eye className="w-3.5 h-3.5" />
+            <Eye className="w-3.5 h-3.5 shrink-0" />
             <span>Preview &amp; Test</span>
           </button>
         </div>
@@ -1237,49 +1239,56 @@ export function AdminClient() {
                 };
               })();
               return (
-                <div key={field} className="flex flex-wrap items-center gap-2">
-                  <span className="w-32 text-zinc-500 font-medium">{label}:</span>
-                  <input
-                    type="datetime-local"
-                    aria-label={label}
-                    aria-describedby={field === "competitionStartAt" ? `relay-schedule-help-${ev.id}` : undefined}
-                    value={draft ?? localVal}
-                    disabled={savingRelay}
-                    onChange={(e) => {
-                      const value = e.currentTarget.value;
-                      setScheduleDraft(ev.id, field, value === localVal ? undefined : value);
-                    }}
-                    className="px-2.5 py-1 rounded-lg border border-zinc-800/20 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs disabled:opacity-60"
-                  />
-                  {countdownBadge && !draft && (
-                    <span
-                      className={`px-2 py-0.5 rounded-md border text-[11px] font-semibold tabular-nums ${countdownBadge.tone}`}
-                    >
-                      {countdownBadge.text}
-                    </span>
-                  )}
-                  {draft && (
-                    <button
-                      type="button"
+                <div
+                  key={field}
+                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 py-2 border-b border-zinc-800/5 dark:border-zinc-800/60 last:border-b-0"
+                >
+                  <div className="flex flex-col items-start gap-1 shrink-0">
+                    <span className="text-zinc-700 dark:text-zinc-300 font-medium">{label}</span>
+                    {countdownBadge && !draft && (
+                      <span
+                        className={`px-2 py-0.5 rounded-md border text-[10.5px] font-semibold tabular-nums whitespace-nowrap ${countdownBadge.tone}`}
+                      >
+                        {countdownBadge.text}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <input
+                      type="datetime-local"
+                      aria-label={label}
+                      aria-describedby={field === "competitionStartAt" ? `relay-schedule-help-${ev.id}` : undefined}
+                      value={draft ?? localVal}
                       disabled={savingRelay}
-                      aria-label={`Save ${label}`}
-                      onClick={() => void handleUpdateSchedule(ev, field, draft)}
-                      className={`${RETRO_BTN_SECONDARY} min-h-[32px] px-2.5 text-xs font-medium disabled:opacity-60`}
-                    >
-                      Save
-                    </button>
-                  )}
-                  {(rawVal || draft) && (
-                    <button
-                      type="button"
-                      disabled={savingRelay}
-                      aria-label={`Clear ${label}`}
-                      onClick={() => void handleUpdateSchedule(ev, field, "")}
-                      className="text-xs text-rose-700 dark:text-rose-400 hover:underline cursor-pointer disabled:opacity-60"
-                    >
-                      Clear
-                    </button>
-                  )}
+                      onChange={(e) => {
+                        const value = e.currentTarget.value;
+                        setScheduleDraft(ev.id, field, value === localVal ? undefined : value);
+                      }}
+                      className="w-full sm:w-[195px] px-2.5 py-1.5 rounded-lg border border-zinc-800/20 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs disabled:opacity-60"
+                    />
+                    {draft && (
+                      <button
+                        type="button"
+                        disabled={savingRelay}
+                        aria-label={`Save ${label}`}
+                        onClick={() => void handleUpdateSchedule(ev, field, draft)}
+                        className={`${RETRO_BTN_PRIMARY} min-h-[32px] px-3 text-xs font-medium shrink-0 disabled:opacity-60`}
+                      >
+                        Save
+                      </button>
+                    )}
+                    {(rawVal || draft) && (
+                      <button
+                        type="button"
+                        disabled={savingRelay}
+                        aria-label={`Clear ${label}`}
+                        onClick={() => void handleUpdateSchedule(ev, field, "")}
+                        className="min-h-[32px] px-2.5 rounded-lg border border-rose-200 dark:border-rose-900/60 bg-rose-50/70 dark:bg-rose-950/30 text-xs font-medium text-rose-700 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-950/60 transition-colors cursor-pointer shrink-0 disabled:opacity-60"
+                      >
+                        Clear
+                      </button>
+                    )}
+                  </div>
                 </div>
               );
             })}
