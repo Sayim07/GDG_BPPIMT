@@ -721,6 +721,9 @@ export function AdminClient() {
           try {
             const barcodes = await detector.detect(video);
             if (barcodes.length > 0 && barcodes[0].rawValue) {
+              if (typeof navigator !== "undefined" && navigator.vibrate) {
+                navigator.vibrate(150);
+              }
               processAttendanceCode(barcodes[0].rawValue);
               return;
             }
@@ -729,10 +732,13 @@ export function AdminClient() {
           }
         }
 
-        // 2. Universal jsQR fallback (works on iOS Safari, Android, Desktop)
+        // 2. Universal jsQR fallback (downscaled to max 640px for fast mobile decoding)
         if (offscreenCtx) {
-          const w = video.videoWidth;
-          const h = video.videoHeight;
+          const vw = video.videoWidth;
+          const vh = video.videoHeight;
+          const scale = vw > 640 ? 640 / vw : 1;
+          const w = Math.max(1, Math.round(vw * scale));
+          const h = Math.max(1, Math.round(vh * scale));
           if (offscreenCanvas.width !== w || offscreenCanvas.height !== h) {
             offscreenCanvas.width = w;
             offscreenCanvas.height = h;
@@ -740,9 +746,12 @@ export function AdminClient() {
           offscreenCtx.drawImage(video, 0, 0, w, h);
           const imageData = offscreenCtx.getImageData(0, 0, w, h);
           const code = jsQR(imageData.data, w, h, {
-            inversionAttempts: "dontInvert",
+            inversionAttempts: "attemptBoth",
           });
           if (code && code.data) {
+            if (typeof navigator !== "undefined" && navigator.vibrate) {
+              navigator.vibrate(150);
+            }
             processAttendanceCode(code.data);
           }
         }

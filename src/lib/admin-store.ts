@@ -307,6 +307,30 @@ export async function getMergedRsvps(): Promise<RsvpSubmission[]> {
   return Array.from(map.values());
 }
 
+export async function upsertCustomEventAsync(event: AdminEvent): Promise<AdminEvent[]> {
+  try {
+    const store = readAdminStore();
+    const idx = store.events.findIndex((e) => e.id === event.id);
+    if (idx >= 0) {
+      store.events[idx] = event;
+    } else {
+      store.events.unshift(event);
+    }
+    writeAdminStore(store);
+  } catch {
+    // Vercel serverless filesystem can be read-only
+  }
+
+  if (process.env.MONGODB_URI) {
+    const db = await getDb();
+    await db
+      .collection<AdminEvent>("events")
+      .updateOne({ id: event.id }, { $set: event }, { upsert: true });
+  }
+
+  return getMergedCustomEvents();
+}
+
 export function upsertCustomEvent(event: AdminEvent): AdminEvent[] {
   const store = readAdminStore();
   const idx = store.events.findIndex((e) => e.id === event.id);
