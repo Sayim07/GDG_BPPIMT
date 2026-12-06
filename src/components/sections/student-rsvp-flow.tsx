@@ -24,7 +24,7 @@ import { EventCardBanner } from "@/components/sections/events";
 import { RunDevCompetitionCard } from "@/components/sections/rundev-competition-card";
 import { RunDevTicketCard } from "@/components/sections/rundev-ticket-card";
 import { generateQrMatrix, qrMatrixToSvg } from "@/lib/qr-code";
-import { formatRunDevCountdown } from "@/lib/rundev-competition";
+import { getRegistrationCountdownState } from "@/lib/rundev-competition";
 import type { RunDevTicketLookup } from "@/lib/rundev-types";
 import { CustomSelect } from "@/components/ui/custom-select";
 
@@ -115,36 +115,28 @@ export function StudentRsvpFlow({
     }
   };
 
-  const [countdownNow, setCountdownNow] = useState(() => Date.now());
+  const [countdownNow, setCountdownNow] = useState<number | null>(null);
   useEffect(() => {
-    if (!event.isRunDev || (!event.phase1EndAt && !event.phase2EndAt)) return;
+    setCountdownNow(Date.now());
+    if (
+      !event.registrationStartAt &&
+      !event.registrationEndAt &&
+      !event.phase1EndAt &&
+      !event.phase2EndAt
+    ) {
+      return;
+    }
     const t = setInterval(() => setCountdownNow(Date.now()), 1000);
     return () => clearInterval(t);
-  }, [event.isRunDev, event.phase1EndAt, event.phase2EndAt]);
+  }, [event.registrationStartAt, event.registrationEndAt, event.phase1EndAt, event.phase2EndAt]);
 
-  const formatRemaining = (iso?: string) => {
-    if (!iso) return { text: null as string | null, expired: false };
-    const diff = new Date(iso).getTime() - countdownNow;
-    if (Number.isNaN(diff)) return { text: null as string | null, expired: false };
-    if (diff <= 0) return { text: null as string | null, expired: true };
-    return { text: formatRunDevCountdown(diff), expired: false };
-  };
-
-  const phase1Timer = useMemo(
-    () => formatRemaining(event.phase1EndAt),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [event.phase1EndAt, countdownNow]
+  const countdownState = useMemo(
+    () => (countdownNow !== null ? getRegistrationCountdownState(event, countdownNow) : null),
+    [event, countdownNow]
   );
 
-  const phase2Timer = useMemo(
-    () => formatRemaining(event.phase2EndAt),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [event.phase2EndAt, countdownNow]
-  );
-
-  const isPhaseClosedBySchedule =
-    (event.rsvpPhase === "registration" && phase1Timer.expired) ||
-    (event.rsvpPhase === "rsvp_open" && phase2Timer.expired);
+  const isBeforeOpen = countdownState?.status === "before_open";
+  const isPhaseClosedBySchedule = countdownState?.status === "ended";
 
   useEffect(() => {
     if (!event.displayCap && !event.hardCap) return;
@@ -439,12 +431,16 @@ export function StudentRsvpFlow({
             )}
             <span
               className={`px-2.5 py-0.5 rounded-md text-xs font-medium border ${
-                event.rsvpClosed || seatStats?.isFull
+                isBeforeOpen
+                  ? "bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800/60"
+                  : event.rsvpClosed || seatStats?.isFull || isPhaseClosedBySchedule
                   ? "bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-700"
                   : "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60"
               }`}
             >
-              {event.rsvpClosed || seatStats?.isFull
+              {isBeforeOpen
+                ? `Opens in ${countdownState.formatted}`
+                : event.rsvpClosed || seatStats?.isFull || isPhaseClosedBySchedule
                 ? "Registrations closed"
                 : event.rsvpPhase === "registration"
                 ? "Registration open"
@@ -571,6 +567,21 @@ export function StudentRsvpFlow({
           </div>
         </div>
         )
+      ) : isBeforeOpen ? (
+        <div className="p-6 rounded-xl border border-blue-200 dark:border-blue-800/60 bg-blue-50/70 dark:bg-blue-950/30 text-center space-y-2">
+          <p className="text-xs font-semibold uppercase tracking-wider text-blue-700 dark:text-blue-300">
+            Registration Opens Soon
+          </p>
+          <p className="font-heading font-bold text-2xl sm:text-3xl text-zinc-900 dark:text-zinc-50 tabular-nums">
+            {countdownState.formatted}
+          </p>
+          <p className="text-xs text-zinc-600 dark:text-zinc-400">
+            Scheduled to open on{" "}
+            <span className="font-medium text-zinc-900 dark:text-zinc-200">
+              {new Date(countdownState.targetIso).toLocaleString()}
+            </span>
+          </p>
+        </div>
       ) : event.rsvpClosed || seatStats?.isFull || isPhaseClosedBySchedule ? (
         <div className="p-6 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/60 text-center space-y-1.5">
           <p className="font-heading font-semibold text-base text-zinc-900 dark:text-zinc-100">
@@ -601,14 +612,9 @@ export function StudentRsvpFlow({
                   : "Fill your details to receive your QR entry pass"}
               </p>
             </div>
-            {event.rsvpPhase === "registration" && phase1Timer.text && (
+            {countdownState?.status === "open_countdown" && (
               <span className="px-2.5 py-1 rounded-md text-xs font-semibold bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60 tabular-nums">
-                Closes in {phase1Timer.text}
-              </span>
-            )}
-            {event.rsvpPhase === "rsvp_open" && phase2Timer.text && (
-              <span className="px-2.5 py-1 rounded-md text-xs font-semibold bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60 tabular-nums">
-                Closes in {phase2Timer.text}
+                Closes in {countdownState.formatted}
               </span>
             )}
           </div>

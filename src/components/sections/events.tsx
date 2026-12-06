@@ -17,6 +17,10 @@ import {
 import { FoldText } from "@/components/ui/fold-text";
 import { AdminEvent } from "@/lib/admin-types";
 import {
+  getEventStartCountdown,
+  getRegistrationCountdownState,
+} from "@/lib/rundev-competition";
+import {
   ALL_EVENTS,
   DetailedEvent,
 } from "@/data/all-events";
@@ -398,6 +402,15 @@ export function Events({
   const [allEvents, setAllEvents] = useState<AdminEvent[]>(
     initialEvents ?? ALL_EVENTS
   );
+  const [countdownNow, setCountdownNow] = useState<number | null>(null);
+
+  useEffect(() => {
+    setCountdownNow(Date.now());
+    const hasScheduled = allEvents.some((e) => e.status === "upcoming");
+    if (!hasScheduled) return;
+    const t = window.setInterval(() => setCountdownNow(Date.now()), 1000);
+    return () => window.clearInterval(t);
+  }, [allEvents]);
 
   useEffect(() => {
     let active = true;
@@ -904,6 +917,40 @@ export function Events({
                       )}
 
                       <div className="mt-2.5 space-y-0.5">
+                        {(() => {
+                          if (isPastTab || countdownNow === null) return null;
+                          const regCd = getRegistrationCountdownState(event, countdownNow);
+                          const evCd = getEventStartCountdown(event, countdownNow);
+                          if (regCd && regCd.status !== "ended") {
+                            return (
+                              <p
+                                className={`inline-flex items-center gap-1.5 px-2 py-0.5 mb-1 rounded-md text-[10.5px] font-semibold tabular-nums border ${
+                                  regCd.status === "before_open"
+                                    ? "bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800/60"
+                                    : "bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800/60"
+                                }`}
+                              >
+                                <Clock className="w-3 h-3 flex-shrink-0" />
+                                <span>
+                                  {regCd.label} {regCd.formatted}
+                                </span>
+                              </p>
+                            );
+                          }
+                          if (evCd) {
+                            return (
+                              <p className="inline-flex items-center gap-1.5 px-2 py-0.5 mb-1 rounded-md text-[10.5px] font-semibold tabular-nums border bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800/60">
+                                <Clock className="w-3 h-3 flex-shrink-0" />
+                                <span>
+                                  {evCd.status === "upcoming"
+                                    ? `Event in ${evCd.formatted}`
+                                    : evCd.formatted}
+                                </span>
+                              </p>
+                            );
+                          }
+                          return null;
+                        })()}
                         {event.time && (
                           <p className="flex items-center gap-1.5 text-[10.5px] font-medium text-text-secondary">
                             <Clock className="w-3 h-3 text-text-tertiary flex-shrink-0" />

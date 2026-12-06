@@ -27,6 +27,8 @@ export interface DetailedEvent {
   hardCap?: number;
   isRunDev?: boolean;
   rsvpPhase?: "registration" | "rsvp_open";
+  registrationStartAt?: string;
+  registrationEndAt?: string;
   phase1EndAt?: string;
   phase2EndAt?: string;
   competitionLive?: boolean;
@@ -54,7 +56,11 @@ export const ALL_EVENTS: DetailedEvent[] = [
       "A high-energy 4-round, single-laptop technical relay contest where 4-member squads design, build, deploy, and conquer the GCP Gauntlet in 40 minutes.",
     fullDescription: [
       "GDG Run Dev is our flagship on-campus technical relay contest at BPPIMT. Registered students are paired into balanced 4-member squads (1 Laptop Bringer + 3 teammates) before event day.",
-      "On event day, each checked-in squad competes on a single laptop through 4 sequential rounds under a strict 40-minute timer: Round 1 (Material Sketch — Figma/Excalidraw), Round 2 (Gemini Forge — Prototype Build), Round 3 (Cloud Run — Live HTTPS Deployment), and Round 4 (GCP Gauntlet — 10-question technical quiz with 8/10 pass threshold).",
+      "On event day, each checked-in squad competes on a single laptop through 4 sequential rounds under a strict 40-minute timer:",
+      "• Round 1: Material Sketch — Figma / Excalidraw",
+      "• Round 2: Gemini Forge — Prototype Build",
+      "• Round 3: Cloud Run — Live HTTPS Deployment",
+      "• Round 4: GCP Gauntlet — 10-question technical quiz with 8/10 pass threshold",
       "Register in Phase A to secure your spot. Once squads are allotted, Phase B opens so you can view your squad, Team Code, and QR entry pass."
     ],
     highlights: [

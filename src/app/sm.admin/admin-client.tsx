@@ -45,6 +45,7 @@ import {
   RsvpSubmission,
 } from "@/lib/admin-types";
 import { DEFAULT_RELAY_CONFIG } from "@/lib/rundev-quiz";
+import { formatRunDevCountdown } from "@/lib/rundev-competition";
 import { StudentRsvpFlow } from "@/components/sections/student-rsvp-flow";
 import { RunDevAdminPanel } from "@/components/admin/rundev-admin-panel";
 import { CustomSelect } from "@/components/ui/custom-select";
@@ -58,7 +59,12 @@ interface AdminUser {
 
 type AdminTab = "events" | "preview" | "scanner" | "sheets" | "rundev";
 type EventFilter = "all" | "upcoming" | "past";
-type RunDevScheduleField = "phase1EndAt" | "phase2EndAt" | "competitionStartAt";
+type RunDevScheduleField =
+  | "registrationStartAt"
+  | "registrationEndAt"
+  | "phase1EndAt"
+  | "phase2EndAt"
+  | "competitionStartAt";
 type RunDevSettingsChange =
   | { action: "toggleCompetition"; competitionLive: boolean }
   | ({ action: "updateSchedules" } & Partial<Record<RunDevScheduleField, string>>);
@@ -143,6 +149,7 @@ export function AdminClient() {
 
   // Event Editor State
   const [editingEvent, setEditingEvent] = useState<AdminEvent | null>(null);
+  const [scheduleNow, setScheduleNow] = useState(() => Date.now());
   const [highlightsText, setHighlightsText] = useState("");
   const [prereqsText, setPrereqsText] = useState("");
   const [savingEvent, setSavingEvent] = useState(false);
@@ -253,6 +260,21 @@ export function AdminClient() {
     }
     setCameraActive(false);
   }, []);
+
+  useEffect(() => {
+    if (activeTab !== "events") return;
+    const hasAnySchedule = events.some(
+      (e) =>
+        e.registrationStartAt ||
+        e.registrationEndAt ||
+        e.phase1EndAt ||
+        e.phase2EndAt ||
+        e.competitionStartAt
+    );
+    if (!hasAnySchedule) return;
+    const timer = window.setInterval(() => setScheduleNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [activeTab, events]);
 
   useEffect(() => {
     if (activeTab !== "scanner") {
@@ -453,6 +475,8 @@ export function AdminClient() {
                 ...item,
                 competitionLive: saved.competitionLive,
                 competitionStartAt: saved.competitionStartAt,
+                registrationStartAt: saved.registrationStartAt,
+                registrationEndAt: saved.registrationEndAt,
                 phase1EndAt: saved.phase1EndAt,
                 phase2EndAt: saved.phase2EndAt,
                 rsvpClosed: saved.rsvpClosed,
@@ -1166,15 +1190,21 @@ export function AdminClient() {
           </button>
         </div>
 
-        {ev.isRunDev && (
+        {(ev.isRunDev || ev.status === "upcoming") && (
           <div className="space-y-2 pt-2 border-t border-zinc-800/10 dark:border-zinc-800 text-xs">
             {(
-              [
-                { field: "phase1EndAt", label: "Phase 1 Reg Ends" },
-                { field: "phase2EndAt", label: "Phase 2 RSVP Ends" },
-                { field: "competitionStartAt", label: "Session Starts" },
-              ] as const
-            ).map(({ field, label }) => {
+              ev.isRunDev
+                ? ([
+                    { field: "registrationStartAt", label: "Registration Starts", kind: "start" },
+                    { field: "phase1EndAt", label: "Phase 1 Reg Ends", kind: "end" },
+                    { field: "phase2EndAt", label: "Phase 2 RSVP Ends", kind: "end" },
+                    { field: "competitionStartAt", label: "Session Starts", kind: "start" },
+                  ] as const)
+                : ([
+                    { field: "registrationStartAt", label: "Registration Starts", kind: "start" },
+                    { field: "registrationEndAt", label: "Registration Ends", kind: "end" },
+                  ] as const)
+            ).map(({ field, label, kind }) => {
               const rawVal = ev[field];
               const localVal = (() => {
                 if (!rawVal) return "";
@@ -1184,6 +1214,28 @@ export function AdminClient() {
                 return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
               })();
               const draft = scheduleDraft?.[field];
+              const countdownBadge = (() => {
+                if (!rawVal) return null;
+                const targetMs = Date.parse(rawVal);
+                if (!Number.isFinite(targetMs)) return null;
+                const diff = targetMs - scheduleNow;
+                if (diff > 0) {
+                  return {
+                    text: `${kind === "start" ? "Starts in" : "Ends in"} ${formatRunDevCountdown(diff)}`,
+                    tone:
+                      kind === "start"
+                        ? "bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800/60"
+                        : "bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800/60",
+                  };
+                }
+                return {
+                  text: kind === "start" ? "Started" : "Ended",
+                  tone:
+                    kind === "start"
+                      ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60"
+                      : "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800/60",
+                };
+              })();
               return (
                 <div key={field} className="flex flex-wrap items-center gap-2">
                   <span className="w-32 text-zinc-500 font-medium">{label}:</span>
@@ -1199,6 +1251,13 @@ export function AdminClient() {
                     }}
                     className="px-2.5 py-1 rounded-lg border border-zinc-800/20 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs disabled:opacity-60"
                   />
+                  {countdownBadge && !draft && (
+                    <span
+                      className={`px-2 py-0.5 rounded-md border text-[11px] font-semibold tabular-nums ${countdownBadge.tone}`}
+                    >
+                      {countdownBadge.text}
+                    </span>
+                  )}
                   {draft && (
                     <button
                       type="button"
@@ -1225,9 +1284,9 @@ export function AdminClient() {
               );
             })}
             <p id={`relay-schedule-help-${ev.id}`} className="text-zinc-600 dark:text-zinc-400">
-              {startTimeEdited
+              {ev.isRunDev && startTimeEdited
                 ? "Save or clear the edited start time before enabling the relay."
-                : "Times use this device's time zone. Leave Session Starts blank to start immediately."}
+                : "Times use this device's time zone. Set Registration Starts / Ends to show live countdowns on the main site."}
             </p>
             {relaySaveError && (
               <p role="alert" className="text-rose-700 dark:text-rose-400">{relaySaveError}</p>

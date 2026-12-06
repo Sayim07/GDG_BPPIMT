@@ -225,6 +225,8 @@ function getRunDevSettings(event?: AdminEvent) {
   return {
     competitionLive: event?.competitionLive,
     competitionStartAt: event?.competitionStartAt ?? undefined,
+    registrationStartAt: event?.registrationStartAt ?? undefined,
+    registrationEndAt: event?.registrationEndAt ?? undefined,
     phase1EndAt: event?.phase1EndAt ?? undefined,
     phase2EndAt: event?.phase2EndAt ?? undefined,
     relayConfig: event?.relayConfig ?? undefined,
@@ -244,7 +246,14 @@ export async function getPersistedRunDevEvent(eventId: string): Promise<AdminEve
 
 type RunDevEventChanges = Pick<
   AdminEvent,
-  "competitionLive" | "competitionStartAt" | "phase1EndAt" | "phase2EndAt" | "rsvpClosed" | "rsvpEnabled"
+  | "competitionLive"
+  | "competitionStartAt"
+  | "registrationStartAt"
+  | "registrationEndAt"
+  | "phase1EndAt"
+  | "phase2EndAt"
+  | "rsvpClosed"
+  | "rsvpEnabled"
 >;
 
 export async function saveRunDevEventSettings(
