@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { MongoBulkWriteError, type ObjectId } from "mongodb";
 import { NextResponse } from "next/server";
 import { getAdminSession, isSameOriginRequest } from "@/lib/admin-auth";
 import { getMergedRsvps } from "@/lib/admin-store";
@@ -80,9 +81,14 @@ export async function POST(request: Request) {
     return NextResponse.json({ success: false, message: "eventId is required" }, { status: 400 });
   }
 
-  const allRsvps = await getMergedRsvps();
-  const seenEmails = new Set<string>();
-  const eventRsvps = allRsvps.filter((r) => {
+  const db = await getDb();
+  const col = db.collection<RunDevSquad & { _id: ObjectId | string }>("rundev_squads");
+  const squads = await col
+    .find<RunDevSquad>({ eventId }, { projection: { _id: 0 } })
+    .sort({ createdAt: 1, squadId: 1 })
+    .toArray();
+  const seenEmails = new Set(squads.flatMap((squad) => squad.members.map((m) => m.email.trim().toLowerCase())));
+  const unassignedRsvps = (await getMergedRsvps()).filter((r) => {
     if (r.eventId !== eventId || r.isTest) return false;
     const emailKey = r.email.trim().toLowerCase();
     if (seenEmails.has(emailKey)) return false;
@@ -90,7 +96,7 @@ export async function POST(request: Request) {
     return true;
   });
 
-  if (eventRsvps.length === 0) {
+  if (unassignedRsvps.length === 0 && squads.length === 0) {
     return NextResponse.json(
       {
         success: false,
@@ -103,7 +109,7 @@ export async function POST(request: Request) {
   const bringers: RunDevMember[] = [];
   const others: RunDevMember[] = [];
 
-  for (const r of eventRsvps) {
+  for (const r of unassignedRsvps) {
     const resp = r.responses || {};
     const laptopVal =
       resp[laptopFieldId] ??
@@ -115,7 +121,7 @@ export async function POST(request: Request) {
     const member: RunDevMember = {
       ticketId: r.ticketId,
       name: r.name,
-      email: r.email,
+      email: r.email.trim().toLowerCase(),
       isLaptopBringer: isBringer,
     };
     if (isBringer) {
@@ -128,7 +134,9 @@ export async function POST(request: Request) {
   const shuffledBringers = shuffleArray(bringers);
   const shuffledOthers = shuffleArray(others);
 
-  const squads: RunDevSquad[] = [];
+  const usedTeamCodes = new Set(squads.map((squad) => squad.teamCode));
+  const usedSquadIds = new Set(squads.map((squad) => squad.squadId));
+  const addedSquads: RunDevSquad[] = [];
   const now = new Date().toISOString();
   let squadNum = 1;
 
@@ -145,11 +153,18 @@ export async function POST(request: Request) {
       members.push(shuffledBringers.shift()!);
     }
 
-    const codeSuffix = crypto.randomBytes(2).toString("hex").toUpperCase();
-    squads.push({
-      squadId: `squad-${String(squadNum).padStart(2, "0")}`,
-      teamCode: `RUN-${codeSuffix}`,
-      teamName: `Squad ${String(squadNum).padStart(2, "0")}`,
+    while (usedSquadIds.has(`squad-${String(squadNum).padStart(2, "0")}`)) squadNum += 1;
+    const squadLabel = String(squadNum).padStart(2, "0");
+    let teamCode: string;
+    do {
+      teamCode = `RUN-${crypto.randomBytes(2).toString("hex").toUpperCase()}`;
+    } while (usedTeamCodes.has(teamCode));
+    usedTeamCodes.add(teamCode);
+
+    addedSquads.push({
+      squadId: `squad-${squadLabel}`,
+      teamCode,
+      teamName: `Squad ${squadLabel}`,
       eventId,
       members,
       attended: false,
@@ -158,20 +173,32 @@ export async function POST(request: Request) {
     squadNum += 1;
   }
 
-  const db = await getDb();
-  const col = db.collection<RunDevSquad>("rundev_squads");
-  await col.deleteMany({ eventId });
-  if (squads.length > 0) {
-    await col.insertMany(squads);
+  if (addedSquads.length > 0) {
+    try {
+      // An ordered insert stops a competing generation at its first conflicting squad ID.
+      await col.insertMany(
+        addedSquads.map((squad) => ({ ...squad, _id: `${eventId}:${squad.squadId}` })),
+        { ordered: true }
+      );
+    } catch (err) {
+      if (!(err instanceof MongoBulkWriteError) || err.code !== 11000) throw err;
+      return NextResponse.json(
+        { success: false, message: "Squads changed during generation. Refresh and try again." },
+        { status: 409 }
+      );
+    }
   }
 
+  squads.push(...addedSquads);
+  const members = squads.flatMap((squad) => squad.members);
   return NextResponse.json({
     success: true,
     squads,
     stats: {
-      totalParticipants: eventRsvps.length,
-      laptopBringers: bringers.length,
+      totalParticipants: members.length,
+      laptopBringers: members.filter((m) => m.isLaptopBringer).length,
       totalSquads: squads.length,
+      addedSquads: addedSquads.length,
     },
   });
 }

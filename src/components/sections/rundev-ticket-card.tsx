@@ -1,42 +1,41 @@
 "use client";
 
-import React, { useMemo, useRef } from "react";
+import React, { useMemo } from "react";
 import { Download } from "lucide-react";
 import { generateQrMatrix } from "@/lib/qr-code";
 
 interface RunDevTicketCardProps {
   studentName: string;
-  ticketId?: string;
+  ticketId: string;
   teamName: string;
   teamCode: string;
-  qrPayload: string;
 }
+
+const QR_BOX = { x: 722, y: 2005, size: 310 };
+const QR_QUIET_ZONE_MODULES = 4;
 
 export function RunDevTicketCard({
   studentName,
   ticketId,
   teamName,
   teamCode,
-  qrPayload,
 }: RunDevTicketCardProps) {
-  const svgRef = useRef<SVGSVGElement | null>(null);
-
-  const qrCells = useMemo(() => {
-    const matrix = generateQrMatrix(qrPayload);
-    const size = matrix.length;
+  const teamLabel = `${teamName.toUpperCase()} | TEAM ID: ${teamCode}`;
+  const ticketLabel = `TICKET ID: ${ticketId}`;
+  const { cells, moduleSize } = useMemo(() => {
+    const matrix = generateQrMatrix(ticketId);
+    const moduleSize = Math.floor(QR_BOX.size / (matrix.length + 2 * QR_QUIET_ZONE_MODULES));
+    const inset = Math.floor((QR_BOX.size - matrix.length * moduleSize) / 2);
     const cells: { x: number; y: number }[] = [];
-    for (let r = 0; r < size; r += 1) {
-      for (let c = 0; c < size; c += 1) {
-        if (matrix[r][c]) cells.push({ x: c, y: r });
+    for (let r = 0; r < matrix.length; r += 1) {
+      for (let c = 0; c < matrix.length; c += 1) {
+        if (matrix[r][c]) {
+          cells.push({ x: QR_BOX.x + inset + c * moduleSize, y: QR_BOX.y + inset + r * moduleSize });
+        }
       }
     }
-    return { size, cells };
-  }, [qrPayload]);
-
-  const qrBoxSize = 290;
-  const qrOffsetX = 732;
-  const qrOffsetY = 2015;
-  const cellSize = qrBoxSize / qrCells.size;
+    return { cells, moduleSize };
+  }, [ticketId]);
 
   const handleDownloadPng = () => {
     const baseImg = new Image();
@@ -57,30 +56,23 @@ export function RunDevTicketCard({
       ctx.fillStyle = "#FFFFFF";
       ctx.font = "bold 40px Georgia, serif";
       ctx.textAlign = "center";
-      ctx.fillText(`${teamName.toUpperCase()} (${teamCode})`, 540, 1678);
+      ctx.fillText(teamLabel, 540, 1678);
 
       // 3. Draw Student's Name & Ticket ID
       ctx.fillStyle = "#111827";
       ctx.font = "bold 44px Georgia, serif";
       ctx.textAlign = "left";
       ctx.fillText(studentName.toUpperCase(), 36, 1850);
-      if (ticketId) {
-        ctx.fillStyle = "#4B5563";
-        ctx.font = "bold 28px monospace";
-        ctx.fillText(`ID: ${ticketId}`, 36, 1900);
-      }
+      ctx.fillStyle = "#4B5563";
+      ctx.font = "bold 28px monospace";
+      ctx.fillText(ticketLabel, 36, 1900);
 
       // 4. Draw QR Code
       ctx.fillStyle = "#FFFFFF";
-      ctx.fillRect(qrOffsetX - 10, qrOffsetY - 10, qrBoxSize + 20, qrBoxSize + 20);
-      ctx.fillStyle = "#111827";
-      for (const cell of qrCells.cells) {
-        ctx.fillRect(
-          qrOffsetX + cell.x * cellSize,
-          qrOffsetY + cell.y * cellSize,
-          cellSize + 0.35,
-          cellSize + 0.35
-        );
+      ctx.fillRect(QR_BOX.x, QR_BOX.y, QR_BOX.size, QR_BOX.size);
+      ctx.fillStyle = "#000000";
+      for (const { x, y } of cells) {
+        ctx.fillRect(x, y, moduleSize, moduleSize);
       }
 
       const pngUrl = canvas.toDataURL("image/png");
@@ -96,7 +88,6 @@ export function RunDevTicketCard({
     <div className="space-y-3 flex flex-col items-center">
       <div className="w-full max-w-[340px] rounded-xl overflow-hidden border border-zinc-200 dark:border-zinc-700 shadow-md bg-[#DCE4F2]">
         <svg
-          ref={svgRef}
           viewBox="0 0 1080 2340"
           xmlns="http://www.w3.org/2000/svg"
           className="w-full h-auto block"
@@ -120,7 +111,7 @@ export function RunDevTicketCard({
             fontSize="40"
             fontWeight="700"
           >
-            {`${teamName.toUpperCase()} (${teamCode})`}
+            {teamLabel}
           </text>
 
           {/* Student's Name & Ticket ID */}
@@ -134,37 +125,29 @@ export function RunDevTicketCard({
           >
             {studentName.toUpperCase()}
           </text>
-          {ticketId && (
-            <text
-              x="36"
-              y="1900"
-              fill="#4B5563"
-              fontFamily="monospace"
-              fontSize="28"
-              fontWeight="700"
-            >
-              {`ID: ${ticketId}`}
-            </text>
-          )}
+          <text
+            x="36"
+            y="1900"
+            fill="#4B5563"
+            fontFamily="monospace"
+            fontSize="28"
+            fontWeight="700"
+          >
+            {ticketLabel}
+          </text>
 
-          {/* QR Code inside bottom-right square */}
-          <rect
-            x={qrOffsetX - 10}
-            y={qrOffsetY - 10}
-            width={qrBoxSize + 20}
-            height={qrBoxSize + 20}
-            fill="#FFFFFF"
-          />
-          {qrCells.cells.map((cell, idx) => (
+          <g shapeRendering="crispEdges" role="img" aria-label="Personal check-in QR code">
             <rect
-              key={idx}
-              x={qrOffsetX + cell.x * cellSize}
-              y={qrOffsetY + cell.y * cellSize}
-              width={cellSize + 0.35}
-              height={cellSize + 0.35}
-              fill="#111827"
+              x={QR_BOX.x}
+              y={QR_BOX.y}
+              width={QR_BOX.size}
+              height={QR_BOX.size}
+              fill="#FFFFFF"
             />
-          ))}
+            {cells.map(({ x, y }) => (
+              <rect key={`${x}-${y}`} x={x} y={y} width={moduleSize} height={moduleSize} fill="#000000" />
+            ))}
+          </g>
         </svg>
       </div>
 

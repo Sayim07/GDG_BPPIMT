@@ -24,6 +24,7 @@ import {
 import { EventCardBanner } from "@/components/sections/events";
 import { RunDevTicketCard } from "@/components/sections/rundev-ticket-card";
 import { generateQrMatrix, qrMatrixToSvg } from "@/lib/qr-code";
+import type { RunDevTicketLookup } from "@/lib/rundev-types";
 import { CustomSelect } from "@/components/ui/custom-select";
 
 interface StudentRsvpFlowProps {
@@ -82,23 +83,12 @@ export function StudentRsvpFlow({
   const [lookupEmail, setLookupEmail] = useState("");
   const [lookingUp, setLookingUp] = useState(false);
   const [lookupError, setLookupError] = useState<string | null>(null);
-  const [foundSquad, setFoundSquad] = useState<{
-    teamCode: string;
-    teamName: string;
-    attended: boolean;
-    members: { name: string; isLaptopBringer: boolean }[];
-  } | null>(null);
-  const [foundMember, setFoundMember] = useState<{
-    ticketId?: string;
-    name: string;
-    email?: string;
-  } | null>(null);
+  const [foundTicket, setFoundTicket] = useState<RunDevTicketLookup | null>(null);
 
   const handleSquadLookup = async (e: React.FormEvent) => {
     e.preventDefault();
     setLookupError(null);
-    setFoundSquad(null);
-    setFoundMember(null);
+    setFoundTicket(null);
     const q = lookupEmail.trim();
     if (!q) {
       setLookupError("Please enter your registered Name or Email.");
@@ -109,12 +99,13 @@ export function StudentRsvpFlow({
       const res = await fetch(
         `/api/rundev/lookup?eventId=${encodeURIComponent(event.id)}&q=${encodeURIComponent(q)}`
       );
-      const data = await res.json();
-      if (!res.ok || !data.success) {
+      const data: RunDevTicketLookup | { success: false; message: string } = await res.json();
+      if (!data.success) {
         setLookupError(data.message || "Squad not found for this name or email.");
+      } else if (!res.ok || !data.squad?.teamCode || !data.member?.ticketId) {
+        setLookupError("Ticket details are incomplete. Please contact the organizer.");
       } else {
-        setFoundSquad(data.squad);
-        if (data.member) setFoundMember(data.member);
+        setFoundTicket(data);
       }
     } catch {
       setLookupError("Network error looking up squad.");
@@ -725,20 +716,20 @@ export function StudentRsvpFlow({
               {lookupError && (
                 <p className="text-xs text-rose-600 dark:text-rose-400">{lookupError}</p>
               )}
-              {foundSquad && (() => {
-                const studentName = foundMember?.name || lookupEmail.trim();
+              {foundTicket && (() => {
+                const { squad, member } = foundTicket;
                 return (
                   <div className="p-4 rounded-lg bg-white dark:bg-zinc-900 border border-emerald-200 dark:border-emerald-800 space-y-4">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-bold text-zinc-900 dark:text-zinc-100">
-                        {foundSquad.teamName}
+                        {squad.teamName}
                       </span>
                       <span className="px-2 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 font-mono text-xs font-semibold">
-                        {foundSquad.teamCode}
+                        Team ID: {squad.teamCode}
                       </span>
                     </div>
                     <div className="flex flex-wrap gap-1.5">
-                      {foundSquad.members.map((m, idx) => (
+                      {squad.members.map((m, idx) => (
                         <span
                           key={`${m.name}-${idx}`}
                           className="px-2 py-0.5 rounded text-[11px] bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300"
@@ -749,18 +740,10 @@ export function StudentRsvpFlow({
                       ))}
                     </div>
                     <RunDevTicketCard
-                      studentName={studentName}
-                      ticketId={foundMember?.ticketId}
-                      teamName={foundSquad.teamName}
-                      teamCode={foundSquad.teamCode}
-                      qrPayload={JSON.stringify({
-                        ticketId: foundMember?.ticketId,
-                        teamCode: foundSquad.teamCode,
-                        teamName: foundSquad.teamName,
-                        eventId: event.id,
-                        name: studentName,
-                        email: foundMember?.email,
-                      })}
+                      studentName={member.name}
+                      ticketId={member.ticketId}
+                      teamName={squad.teamName}
+                      teamCode={squad.teamCode}
                     />
                   </div>
                 );

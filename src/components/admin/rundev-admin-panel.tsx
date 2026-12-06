@@ -80,7 +80,9 @@ export function RunDevAdminPanel({ events }: { events: AdminEvent[] }) {
       } else {
         setSquads(data.squads || []);
         setStatusMsg(
-          `Generated ${data.stats.totalSquads} squads from ${data.stats.totalParticipants} participants (${data.stats.laptopBringers} Laptop Bringers).`
+          data.stats.addedSquads === 0
+            ? "All registered participants already have squads. Existing Team IDs are unchanged."
+            : `Added ${data.stats.addedSquads} new squad(s). ${data.stats.totalSquads} squads now have ${data.stats.totalParticipants} participants (${data.stats.laptopBringers} Laptop Bringers).`
         );
       }
     } catch {
@@ -244,6 +246,7 @@ export function RunDevAdminPanel({ events }: { events: AdminEvent[] }) {
               type="button"
               onClick={handleGenerateSquads}
               disabled={generating || !selectedEventId}
+              title="Only unassigned registrations are grouped. Existing squads keep their Team IDs."
               className="flex-1 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#2b6cb0] hover:bg-[#1e5799] text-white text-xs font-medium cursor-pointer disabled:opacity-60"
             >
               {generating ? (

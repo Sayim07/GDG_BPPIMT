@@ -25,6 +25,12 @@ Become a part of GDG OnCampus BPPIMT to enhance your skills, network with profes
 
 For more information, visit our website or follow us on [social media](https://gdgbppimt.vercel.app/social). 📲
 
+## Run Dev tickets
+
+- All members of a squad see the same **Team ID** (`RUN-...`) on their tickets. Use it to join the relay.
+- Each participant has a separate **Ticket ID** (`GDG-RSVP-...`). The organizer scans its QR for individual check-in, or enters that ID manually.
+- **Generate Squads** groups only unassigned registrations and keeps existing Team IDs. If you saved an older ticket image, download a fresh copy for the updated QR.
+
 ## 📌 Links
 
 * 🌐 **Website**: [https://gdgbppimt.vercel.app/](https://gdgbppimt.vercel.app/)

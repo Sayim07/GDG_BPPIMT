@@ -2,33 +2,31 @@ import { NextResponse } from "next/server";
 import { getAdminSession, isSameOriginRequest } from "@/lib/admin-auth";
 import { getMergedRsvps, readAdminStore, syncToGoogleSheet, writeAdminStore } from "@/lib/admin-store";
 import { getDb } from "@/lib/mongodb";
+import type { RunDevSquad } from "@/lib/rundev-types";
 
-function extractTicketId(raw: string): { lookup: string; teamCode?: string } {
+function extractTicketId(raw: string): string {
   const trimmed = raw.trim();
-  if (!trimmed) return { lookup: "" };
   if (trimmed.startsWith("{")) {
     try {
       const parsed = JSON.parse(trimmed) as {
         ticketId?: string;
         id?: string;
         email?: string;
-        teamCode?: string;
       };
-      const teamCode = typeof parsed.teamCode === "string" ? parsed.teamCode.trim() : undefined;
       if (typeof parsed.ticketId === "string" && parsed.ticketId.trim()) {
-        return { lookup: parsed.ticketId.trim(), teamCode };
+        return parsed.ticketId.trim();
       }
       if (typeof parsed.id === "string" && parsed.id.trim()) {
-        return { lookup: parsed.id.trim(), teamCode };
+        return parsed.id.trim();
       }
       if (typeof parsed.email === "string" && parsed.email.trim()) {
-        return { lookup: parsed.email.trim(), teamCode };
+        return parsed.email.trim();
       }
     } catch {
       // Not JSON, fall through
     }
   }
-  return { lookup: trimmed };
+  return trimmed;
 }
 
 export async function POST(request: Request) {
@@ -48,7 +46,7 @@ export async function POST(request: Request) {
   }
 
   const rawCode = typeof body.code === "string" ? body.code : typeof body.ticketId === "string" ? body.ticketId : "";
-  const { lookup: ticketId, teamCode } = extractTicketId(rawCode);
+  const ticketId = extractTicketId(rawCode);
   const eventId = typeof body.eventId === "string" ? body.eventId.trim() : "";
 
   if (!ticketId || ticketId.length > 160) {
@@ -111,12 +109,18 @@ export async function POST(request: Request) {
       { ticketId: record.ticketId },
       { $set: { attended: true, checkedInAt: nowIso, checkedInBy: session.name } }
     );
-    const squadFilter = teamCode
-      ? { eventId: record.eventId, teamCode }
-      : { eventId: record.eventId, "members.email": record.email.trim().toLowerCase() };
     await db
-      .collection("rundev_squads")
-      .updateOne(squadFilter, { $set: { attended: true, checkedInAt: nowIso } });
+      .collection<RunDevSquad>("rundev_squads")
+      .updateOne(
+        {
+          eventId: record.eventId,
+          $or: [
+            { "members.ticketId": record.ticketId },
+            { "members.email": record.email.trim().toLowerCase() },
+          ],
+        },
+        { $set: { attended: true, checkedInAt: nowIso } }
+      );
   } catch {
     // Non-fatal if MongoDB is unavailable
   }

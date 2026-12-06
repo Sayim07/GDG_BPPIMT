@@ -16,6 +16,14 @@ export interface RunDevSquad {
   createdAt: string;
 }
 
+export interface RunDevTicketLookup {
+  success: true;
+  squad: Pick<RunDevSquad, "squadId" | "teamCode" | "teamName" | "attended"> & {
+    members: Pick<RunDevMember, "name" | "isLaptopBringer">[];
+  };
+  member: Pick<RunDevMember, "name" | "ticketId">;
+}
+
 export interface RunDevSession {
   teamCode: string;
   teamName: string;
