@@ -24,12 +24,13 @@ import { EventCardBanner } from "@/components/sections/events";
 import { RunDevCompetitionCard } from "@/components/sections/rundev-competition-card";
 import { RunDevTicketCard } from "@/components/sections/rundev-ticket-card";
 import { generateQrMatrix, qrMatrixToSvg } from "@/lib/qr-code";
-import { getRegistrationCountdownState } from "@/lib/rundev-competition";
+import { formatRegistrationTime, getEventRegistrationState, isRunDevTicketPhase } from "@/lib/rundev-competition";
 import type { RunDevTicketLookup } from "@/lib/rundev-types";
 import { CustomSelect } from "@/components/ui/custom-select";
 
 interface StudentRsvpFlowProps {
   event: AdminEvent;
+  now: number;
   isPreviewMode?: boolean;
   onTestRsvpCreated?: (rsvp: RsvpSubmission) => void;
   onDeleteTestRsvp?: (ticketId: string) => Promise<void>;
@@ -43,6 +44,7 @@ const LEGACY_PLACEHOLDER_MAP: Record<string, string> = {
 
 export function StudentRsvpFlow({
   event,
+  now,
   isPreviewMode = false,
   onTestRsvpCreated,
   onDeleteTestRsvp,
@@ -70,18 +72,18 @@ export function StudentRsvpFlow({
 
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [submittedRsvp, setSubmittedRsvp] = useState<RsvpSubmission | null>(null);
-  const [sheetSynced, setSheetSynced] = useState(false);
-  const [deletingTest, setDeletingTest] = useState(false);
-  const [seatStats, setSeatStats] = useState<{
-    count: number;
-    displayCap: number | null;
-    seatsRemaining: number | null;
-    isFull: boolean;
+  const [receipt, setReceipt] = useState<{
+    rsvp: RsvpSubmission;
+    registrationOnly: boolean;
+    sheetSynced: boolean;
   } | null>(null);
+  const submittedRsvp = receipt?.rsvp;
+  const [deletingTest, setDeletingTest] = useState(false);
+  const [seatCount, setSeatCount] = useState<number | null>(null);
 
   // Run Dev Phase B squad lookup
-  const [lookupEmail, setLookupEmail] = useState("");
+  const [lookupQuery, setLookupQuery] = useState("");
+  const lookupInputId = React.useId();
   const [lookingUp, setLookingUp] = useState(false);
   const [lookupError, setLookupError] = useState<string | null>(null);
   const [foundTicket, setFoundTicket] = useState<RunDevTicketLookup | null>(null);
@@ -90,7 +92,7 @@ export function StudentRsvpFlow({
     e.preventDefault();
     setLookupError(null);
     setFoundTicket(null);
-    const q = lookupEmail.trim();
+    const q = lookupQuery.trim();
     if (!q) {
       setLookupError("Please enter your registered Name or Email.");
       return;
@@ -115,61 +117,37 @@ export function StudentRsvpFlow({
     }
   };
 
-  const [countdownNow, setCountdownNow] = useState<number | null>(null);
-  useEffect(() => {
-    setCountdownNow(Date.now());
-    if (
-      !event.registrationStartAt &&
-      !event.registrationEndAt &&
-      !event.phase1EndAt &&
-      !event.phase2EndAt
-    ) {
-      return;
-    }
-    const t = setInterval(() => setCountdownNow(Date.now()), 1000);
-    return () => clearInterval(t);
-  }, [event.registrationStartAt, event.registrationEndAt, event.phase1EndAt, event.phase2EndAt]);
-
-  const countdownState = useMemo(
-    () => (countdownNow !== null ? getRegistrationCountdownState(event, countdownNow) : null),
-    [event, countdownNow]
-  );
-
-  const isBeforeOpen = countdownState?.status === "before_open";
-  const isPhaseClosedBySchedule = countdownState?.status === "ended";
+  const registration = getEventRegistrationState(event, now);
+  const isTicketPhase = isRunDevTicketPhase(event);
+  const registrationLabel = isTicketPhase ? "Ticket lookup" : "Registration";
+  const isLookupOpen = isTicketPhase && registration.status === "open";
+  const seatsFull = !isTicketPhase && event.hardCap != null && seatCount !== null && seatCount >= event.hardCap;
+  const seatsRemaining = !isTicketPhase && event.displayCap != null && seatCount !== null
+    ? Math.max(0, event.displayCap - seatCount)
+    : null;
 
   useEffect(() => {
-    if (!event.displayCap && !event.hardCap) return;
-    let cancelled = false;
-    fetch(`/api/rsvp?publicStats=1&eventId=${encodeURIComponent(event.id)}`)
+    if (isTicketPhase || (!event.displayCap && !event.hardCap)) return;
+    const controller = new AbortController();
+    fetch(`/api/rsvp?publicStats=1&eventId=${encodeURIComponent(event.id)}`, {
+      cache: "no-store",
+      signal: controller.signal,
+    })
       .then((r) => r.json())
       .then((data) => {
-        if (!cancelled && data?.success) {
-          setSeatStats({
-            count: Number(data.count || 0),
-            displayCap: data.displayCap ?? null,
-            seatsRemaining: data.seatsRemaining ?? null,
-            isFull: Boolean(data.isFull),
-          });
-        }
+        if (!controller.signal.aborted && data?.success) setSeatCount(Number(data.count || 0));
       })
       .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [event.id, event.displayCap, event.hardCap, submittedRsvp]);
+    return () => controller.abort();
+  }, [event.id, event.displayCap, event.hardCap, isTicketPhase, submittedRsvp]);
 
   const qrSvgDataUrl = useMemo(() => {
-    if (!submittedRsvp) return "";
-    const payload = JSON.stringify({
-      ticketId: submittedRsvp.ticketId,
-      eventId: submittedRsvp.eventId,
-      name: submittedRsvp.name,
-    });
-    const matrix = generateQrMatrix(payload);
+    if (!receipt || receipt.registrationOnly) return "";
+    const { ticketId, eventId, name } = receipt.rsvp;
+    const matrix = generateQrMatrix(JSON.stringify({ ticketId, eventId, name }));
     const svg = qrMatrixToSvg(matrix, "#111827", "#FFFFFF");
     return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
-  }, [submittedRsvp]);
+  }, [receipt]);
 
   const handleFieldChange = (id: string, value: string | boolean) => {
     setResponses((prev) => ({ ...prev, [id]: value }));
@@ -227,8 +205,11 @@ export function StudentRsvpFlow({
         setErrorMsg(data.message || "Could not submit RSVP. Please try again.");
         return;
       }
-      setSubmittedRsvp(data.rsvp);
-      setSheetSynced(Boolean(data.sheetSynced));
+      setReceipt({
+        rsvp: data.rsvp,
+        registrationOnly: data.registrationOnly === true,
+        sheetSynced: Boolean(data.sheetSynced),
+      });
       onTestRsvpCreated?.(data.rsvp);
     } catch {
       setErrorMsg("Network error submitting RSVP. Please try again.");
@@ -367,7 +348,7 @@ export function StudentRsvpFlow({
     setDeletingTest(true);
     try {
       await onDeleteTestRsvp(submittedRsvp.ticketId);
-      setSubmittedRsvp(null);
+      setReceipt(null);
     } finally {
       setDeletingTest(false);
     }
@@ -431,24 +412,20 @@ export function StudentRsvpFlow({
             )}
             <span
               className={`px-2.5 py-0.5 rounded-md text-xs font-medium border ${
-                isBeforeOpen
+                registration.status === "scheduled"
                   ? "bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800/60"
-                  : event.rsvpClosed || seatStats?.isFull || isPhaseClosedBySchedule
-                  ? "bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-700"
-                  : "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60"
+                  : registration.status === "closed" || seatsFull
+                    ? "bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-700"
+                    : "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60"
               }`}
             >
-              {isBeforeOpen
-                ? `Opens in ${countdownState.formatted}`
-                : event.rsvpClosed || seatStats?.isFull || isPhaseClosedBySchedule
-                ? "Registrations closed"
-                : event.rsvpPhase === "registration"
-                ? "Registration open"
-                : "RSVP open"}
+              {registrationLabel} {registration.status === "scheduled"
+                ? `opens in ${registration.countdown.formatted}`
+                : registration.status === "open" && seatsFull ? "full" : registration.status}
             </span>
-            {seatStats && seatStats.displayCap !== null && seatStats.seatsRemaining !== null && (
+            {seatsRemaining !== null && (
               <span className="px-2.5 py-0.5 rounded-md text-xs font-medium bg-blue-50 dark:bg-blue-950/40 text-[#1a73e8] dark:text-[#8ab4f8] border border-blue-200 dark:border-blue-800/60 tabular-nums">
-                {seatStats.seatsRemaining} / {seatStats.displayCap} seats remaining
+                {seatsRemaining} / {event.displayCap} seats remaining
               </span>
             )}
           </div>
@@ -487,9 +464,8 @@ export function StudentRsvpFlow({
 
       {isPreviewMode && event.isRunDev && <RunDevCompetitionCard eventId={event.id} />}
 
-      {/* Either Generated QR Pass / Registration Confirmation OR Dynamic RSVP Form */}
-      {submittedRsvp ? (
-        event.rsvpPhase === "registration" ? (
+      {receipt && submittedRsvp && (
+        receipt.registrationOnly ? (
           <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 sm:p-7 shadow-sm space-y-4 text-center">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60 text-xs font-medium">
               <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
@@ -525,7 +501,7 @@ export function StudentRsvpFlow({
                 {submittedRsvp.ticketId}
               </span>
             </p>
-            {sheetSynced && (
+            {receipt.sheetSynced && (
               <p className="text-xs text-emerald-600 dark:text-emerald-400">
                 Synced to Google Sheets automatically
               </p>
@@ -558,7 +534,7 @@ export function StudentRsvpFlow({
 
             <button
               type="button"
-              onClick={() => setSubmittedRsvp(null)}
+              onClick={() => setReceipt(null)}
               className="w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-700 text-sm font-medium transition-colors cursor-pointer"
             >
               <QrCode className="w-4 h-4" />
@@ -567,31 +543,107 @@ export function StudentRsvpFlow({
           </div>
         </div>
         )
-      ) : isBeforeOpen ? (
+      )}
+
+      {(!receipt || isTicketPhase) && registration.status === "scheduled" && (
         <div className="p-6 rounded-xl border border-blue-200 dark:border-blue-800/60 bg-blue-50/70 dark:bg-blue-950/30 text-center space-y-2">
-          <p className="text-xs font-semibold uppercase tracking-wider text-blue-700 dark:text-blue-300">
-            Registration Opens Soon
-          </p>
+          <h3 className="text-sm font-semibold text-blue-700 dark:text-blue-300">
+            {registrationLabel} opens soon
+          </h3>
           <p className="font-heading font-bold text-2xl sm:text-3xl text-zinc-900 dark:text-zinc-50 tabular-nums">
-            {countdownState.formatted}
+            {registration.countdown.formatted}
           </p>
           <p className="text-xs text-zinc-600 dark:text-zinc-400">
             Scheduled to open on{" "}
-            <span className="font-medium text-zinc-900 dark:text-zinc-200">
-              {new Date(countdownState.targetIso).toLocaleString()}
-            </span>
+            <time dateTime={registration.countdown.targetIso} className="font-medium text-zinc-900 dark:text-zinc-200">
+              {formatRegistrationTime(registration.countdown.targetIso)}
+            </time>
           </p>
         </div>
-      ) : event.rsvpClosed || seatStats?.isFull || isPhaseClosedBySchedule ? (
+      )}
+
+      {(!receipt || isTicketPhase) && (registration.status === "closed" || (registration.status === "open" && seatsFull)) && (
         <div className="p-6 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/60 text-center space-y-1.5">
-          <p className="font-heading font-semibold text-base text-zinc-900 dark:text-zinc-100">
-            Registrations are currently closed for this event
-          </p>
-          <p className="text-xs text-zinc-500 dark:text-zinc-400">
-            Turn on &quot;RSVP Open&quot; in the Events tab to accept or test registrations.
-          </p>
+          <h3 className="font-heading font-semibold text-base text-zinc-900 dark:text-zinc-100">
+            {registrationLabel} {registration.status === "open" ? "is full" : "is closed"}
+          </h3>
+          {registration.status === "closed" && registration.reason === "ended" && (
+            <p className="text-xs text-zinc-600 dark:text-zinc-400">The deadline has passed.</p>
+          )}
+          {isPreviewMode && registration.status === "closed" && registration.reason === "paused" && (
+            <p className="text-xs text-zinc-600 dark:text-zinc-400">Resume {registrationLabel.toLowerCase()} in the Events tab.</p>
+          )}
         </div>
-      ) : (
+      )}
+
+      {isLookupOpen && (
+        <form
+          onSubmit={handleSquadLookup}
+          className="p-3.5 rounded-xl border border-blue-200 dark:border-blue-800/60 bg-blue-50/60 dark:bg-blue-950/30 space-y-2.5"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label htmlFor={lookupInputId} className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+              Enter your registered full name or email
+            </label>
+            {registration.countdown && (
+              <span className="text-xs font-medium text-zinc-700 dark:text-zinc-300 tabular-nums">
+                Closes in {registration.countdown.formatted}
+              </span>
+            )}
+          </div>
+          <div className="flex flex-col sm:flex-row gap-2">
+            <input
+              id={lookupInputId}
+              type="text"
+              value={lookupQuery}
+              onChange={(e) => setLookupQuery(e.target.value)}
+              required
+              className="min-w-0 flex-1 min-h-[44px] px-3 py-1.5 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-sm"
+            />
+            <button
+              type="submit"
+              disabled={lookingUp}
+              className="min-h-[44px] px-4 py-2 rounded-lg bg-[#1a73e8] hover:bg-[#1557b0] text-white text-sm font-medium cursor-pointer disabled:opacity-60"
+            >
+              {lookingUp ? "Searching..." : "Get My Ticket"}
+            </button>
+          </div>
+          {lookupError && (
+            <p role="alert" className="text-xs text-rose-700 dark:text-rose-400">{lookupError}</p>
+          )}
+          {foundTicket && (
+            <div className="p-4 rounded-lg bg-white dark:bg-zinc-900 border border-emerald-200 dark:border-emerald-800 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-bold text-zinc-900 dark:text-zinc-100">
+                  {foundTicket.squad.teamName}
+                </span>
+                <span className="px-2 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 font-mono text-xs font-semibold">
+                  Team ID: {foundTicket.squad.teamCode}
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {foundTicket.squad.members.map((m, idx) => (
+                  <span
+                    key={`${m.name}-${idx}`}
+                    className="px-2 py-0.5 rounded text-[11px] bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300"
+                  >
+                    {m.name}
+                    {m.isLaptopBringer ? " (Laptop)" : ""}
+                  </span>
+                ))}
+              </div>
+              <RunDevTicketCard
+                studentName={foundTicket.member.name}
+                ticketId={foundTicket.member.ticketId}
+                teamName={foundTicket.squad.teamName}
+                teamCode={foundTicket.squad.teamCode}
+              />
+            </div>
+          )}
+        </form>
+      )}
+
+      {!receipt && !isTicketPhase && registration.status === "open" && !seatsFull && (
         <form
           onSubmit={handleSubmit}
           className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4 sm:p-6 shadow-sm space-y-4"
@@ -601,9 +653,7 @@ export function StudentRsvpFlow({
               <h3 className="font-heading text-lg font-semibold text-zinc-900 dark:text-zinc-50 flex items-center gap-2">
                 <UserCheck className="w-4 h-4 text-[#1a73e8] dark:text-[#8ab4f8]" />
                 <span>
-                  {event.rsvpPhase === "registration"
-                    ? "Event registration form"
-                    : "Event RSVP & QR pass form"}
+                  {event.rsvpPhase === "registration" ? "Event registration form" : "Event RSVP & QR pass form"}
                 </span>
               </h3>
               <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
@@ -612,83 +662,21 @@ export function StudentRsvpFlow({
                   : "Fill your details to receive your QR entry pass"}
               </p>
             </div>
-            {countdownState?.status === "open_countdown" && (
+            {registration.countdown && (
               <span className="px-2.5 py-1 rounded-md text-xs font-semibold bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60 tabular-nums">
-                Closes in {countdownState.formatted}
+                Closes in {registration.countdown.formatted}
               </span>
             )}
           </div>
 
-          {event.isRunDev && event.rsvpPhase === "rsvp_open" && (
-            <div className="p-3.5 rounded-xl border border-blue-200 dark:border-blue-800/60 bg-blue-50/60 dark:bg-blue-950/30 space-y-2.5">
-              <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
-                Enter your registered Full Name or Email to get your Squad &amp; QR Ticket:
-              </p>
-              <div className="flex flex-col sm:flex-row gap-2">
-                <input
-                  type="text"
-                  value={lookupEmail}
-                  onChange={(e) => setLookupEmail(e.target.value)}
-                  placeholder="Enter your Name or Email (e.g. Sayim Mullick)..."
-                  className="flex-1 min-h-[40px] px-3 py-1.5 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs sm:text-sm"
-                />
-                <button
-                  type="button"
-                  onClick={handleSquadLookup}
-                  disabled={lookingUp}
-                  className="px-4 py-2 rounded-lg bg-[#1a73e8] hover:bg-[#1557b0] text-white text-xs font-medium cursor-pointer disabled:opacity-60"
-                >
-                  {lookingUp ? "Searching..." : "Get My Ticket"}
-                </button>
-              </div>
-              {lookupError && (
-                <p className="text-xs text-rose-600 dark:text-rose-400">{lookupError}</p>
-              )}
-              {foundTicket && (() => {
-                const { squad, member } = foundTicket;
-                return (
-                  <div className="p-4 rounded-lg bg-white dark:bg-zinc-900 border border-emerald-200 dark:border-emerald-800 space-y-4">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-bold text-zinc-900 dark:text-zinc-100">
-                        {squad.teamName}
-                      </span>
-                      <span className="px-2 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 font-mono text-xs font-semibold">
-                        Team ID: {squad.teamCode}
-                      </span>
-                    </div>
-                    <div className="flex flex-wrap gap-1.5">
-                      {squad.members.map((m, idx) => (
-                        <span
-                          key={`${m.name}-${idx}`}
-                          className="px-2 py-0.5 rounded text-[11px] bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300"
-                        >
-                          {m.name}
-                          {m.isLaptopBringer ? " (Laptop)" : ""}
-                        </span>
-                      ))}
-                    </div>
-                    <RunDevTicketCard
-                      studentName={member.name}
-                      ticketId={member.ticketId}
-                      teamName={squad.teamName}
-                      teamCode={squad.teamCode}
-                    />
-                  </div>
-                );
-              })()}
-            </div>
-          )}
-
           {errorMsg && (
-            <div className="p-3 rounded-lg border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/30 text-red-700 dark:text-red-300 text-xs sm:text-sm flex items-center gap-2">
+            <div role="alert" className="p-3 rounded-lg border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/30 text-red-700 dark:text-red-300 text-xs sm:text-sm flex items-center gap-2">
               <AlertCircle className="w-4 h-4 flex-shrink-0" />
               <span>{errorMsg}</span>
             </div>
           )}
 
-          {!(event.isRunDev && event.rsvpPhase === "rsvp_open") && (
-            <>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {fields.map((field) => {
               const isWide = field.type === "textarea" || field.type === "checkbox";
               const val = responses[field.id];
@@ -775,12 +763,10 @@ export function StudentRsvpFlow({
                     ? "Submit Registration"
                     : "Submit RSVP & get QR pass"}
                 </span>
-              <ArrowRight className="w-4 h-4" />
-            </>
-          )}
-        </button>
-            </>
-          )}
+                <ArrowRight className="w-4 h-4" />
+              </>
+            )}
+          </button>
         </form>
       )}
     </div>

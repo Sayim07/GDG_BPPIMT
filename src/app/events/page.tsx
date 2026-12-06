@@ -60,7 +60,7 @@ export default async function EventsPage() {
 
       {/* Main Content Layer */}
       <div className="relative z-10 w-full">
-        <Events initialEvents={initialEvents} />
+        <Events initialEvents={initialEvents} initialNow={Date.now()} />
       </div>
     </div>
   );

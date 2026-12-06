@@ -37,6 +37,7 @@ import {
   AdminConfig,
   AdminEvent,
   DEFAULT_RSVP_FIELDS,
+  EventScheduleField,
   GOOGLE_APPS_SCRIPT_TEMPLATE,
   RelayConfig,
   RelayQuizQuestion,
@@ -45,7 +46,12 @@ import {
   RsvpSubmission,
 } from "@/lib/admin-types";
 import { DEFAULT_RELAY_CONFIG } from "@/lib/rundev-quiz";
-import { formatRunDevCountdown } from "@/lib/rundev-competition";
+import {
+  formatRunDevCountdown,
+  getEventRegistrationState,
+  isRegistrationPaused,
+  isRunDevTicketPhase,
+} from "@/lib/rundev-competition";
 import { StudentRsvpFlow } from "@/components/sections/student-rsvp-flow";
 import { RunDevAdminPanel } from "@/components/admin/rundev-admin-panel";
 import { CustomSelect } from "@/components/ui/custom-select";
@@ -59,15 +65,13 @@ interface AdminUser {
 
 type AdminTab = "events" | "preview" | "scanner" | "sheets" | "rundev";
 type EventFilter = "all" | "upcoming" | "past";
-type RunDevScheduleField =
-  | "registrationStartAt"
-  | "registrationEndAt"
-  | "phase1EndAt"
-  | "phase2EndAt"
-  | "competitionStartAt";
-type RunDevSettingsChange =
+type EventSettingsChange =
   | { action: "toggleCompetition"; competitionLive: boolean }
-  | ({ action: "updateSchedules" } & Partial<Record<RunDevScheduleField, string>>);
+  | { action: "toggleRsvp"; rsvpOpen: boolean }
+  | { action: "toggleCert"; certOpen: boolean }
+  | { action: "toggleVisibility"; hiddenOnSite: boolean }
+  | { action: "toggleRsvpPhase"; rsvpPhase: "registration" | "rsvp_open" }
+  | ({ action: "updateSchedules" } & Partial<Record<EventScheduleField, string>>);
 
 interface BarcodeDetectorLike {
   detect: (source: ImageBitmapSource) => Promise<Array<{ rawValue?: string }>>;
@@ -134,10 +138,8 @@ export function AdminClient() {
   const [activeTab, setActiveTab] = useState<AdminTab>("events");
   const [events, setEvents] = useState<AdminEvent[]>([]);
   const [eventFilter, setEventFilter] = useState<EventFilter>("all");
-  const [togglingRsvpId, setTogglingRsvpId] = useState<string | null>(null);
-  const [togglingCertId, setTogglingCertId] = useState<string | null>(null);
-  const [scheduleDrafts, setScheduleDrafts] = useState<Record<string, Partial<Record<RunDevScheduleField, string>>>>({});
-  const [relaySave, setRelaySave] = useState<
+  const [scheduleDrafts, setScheduleDrafts] = useState<Record<string, Partial<Record<EventScheduleField, string>>>>({});
+  const [settingsSave, setSettingsSave] = useState<
     { eventId: string; pending: true } | { eventId: string; pending: false; message: string } | null
   >(null);
   const [rsvps, setRsvps] = useState<RsvpSubmission[]>([]);
@@ -262,14 +264,12 @@ export function AdminClient() {
   }, []);
 
   useEffect(() => {
-    if (activeTab !== "events") return;
+    if (activeTab !== "events" && activeTab !== "preview") return;
+    setScheduleNow(Date.now());
     const hasAnySchedule = events.some(
-      (e) =>
-        e.registrationStartAt ||
-        e.registrationEndAt ||
-        e.phase1EndAt ||
-        e.phase2EndAt ||
-        e.competitionStartAt
+      (event) =>
+        event.registrationStartAt || event.registrationEndAt ||
+        event.phase1EndAt || event.phase2EndAt || event.competitionStartAt
     );
     if (!hasAnySchedule) return;
     const timer = window.setInterval(() => setScheduleNow(Date.now()), 1000);
@@ -314,144 +314,10 @@ export function AdminClient() {
     setUser(null);
   };
 
-  // --- Event Builder & Quick RSVP/Cert Toggle Handlers (Optimistic for instant response) ---
-  const handleToggleEventRsvp = async (ev: AdminEvent) => {
-    const nextOpen = Boolean(ev.rsvpClosed);
-    setEvents((prev) =>
-      prev.map((item) =>
-        item.id === ev.id
-          ? { ...item, rsvpClosed: !nextOpen, rsvpEnabled: nextOpen }
-          : item
-      )
-    );
-    setTogglingRsvpId(ev.id);
-    try {
-      const res = await fetch("/api/admin/events", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "toggleRsvp",
-          eventId: ev.id,
-          rsvpOpen: nextOpen,
-        }),
-      });
-      if (!res.ok) {
-        setEvents((prev) =>
-          prev.map((item) =>
-            item.id === ev.id
-              ? { ...item, rsvpClosed: ev.rsvpClosed, rsvpEnabled: ev.rsvpEnabled }
-              : item
-          )
-        );
-      }
-    } catch {
-      setEvents((prev) =>
-        prev.map((item) =>
-          item.id === ev.id
-            ? { ...item, rsvpClosed: ev.rsvpClosed, rsvpEnabled: ev.rsvpEnabled }
-            : item
-        )
-      );
-    } finally {
-      setTogglingRsvpId(null);
-    }
-  };
-
-  const handleToggleEventCert = async (ev: AdminEvent) => {
-    const nextOpen = !ev.certificateAvailable;
-    setEvents((prev) =>
-      prev.map((item) =>
-        item.id === ev.id ? { ...item, certificateAvailable: nextOpen } : item
-      )
-    );
-    setTogglingCertId(ev.id);
-    try {
-      const res = await fetch("/api/admin/events", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "toggleCert",
-          eventId: ev.id,
-          certOpen: nextOpen,
-        }),
-      });
-      if (!res.ok) {
-        setEvents((prev) =>
-          prev.map((item) =>
-            item.id === ev.id
-              ? { ...item, certificateAvailable: ev.certificateAvailable }
-              : item
-          )
-        );
-      }
-    } catch {
-      setEvents((prev) =>
-        prev.map((item) =>
-          item.id === ev.id
-            ? { ...item, certificateAvailable: ev.certificateAvailable }
-            : item
-        )
-      );
-    } finally {
-      setTogglingCertId(null);
-    }
-  };
-
-  const handleToggleVisibility = async (ev: AdminEvent) => {
-    const nextHidden = !ev.hiddenOnSite;
-    setEvents((prev) =>
-      prev.map((item) =>
-        item.id === ev.id ? { ...item, hiddenOnSite: nextHidden } : item
-      )
-    );
-    try {
-      await fetch("/api/admin/events", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "toggleVisibility",
-          eventId: ev.id,
-          hiddenOnSite: nextHidden,
-        }),
-      });
-    } catch {
-      setEvents((prev) =>
-        prev.map((item) =>
-          item.id === ev.id ? { ...item, hiddenOnSite: ev.hiddenOnSite } : item
-        )
-      );
-    }
-  };
-
-  const handleToggleRsvpPhase = async (ev: AdminEvent) => {
-    const nextPhase = ev.rsvpPhase === "rsvp_open" ? "registration" : "rsvp_open";
-    setEvents((prev) =>
-      prev.map((item) =>
-        item.id === ev.id ? { ...item, rsvpPhase: nextPhase } : item
-      )
-    );
-    try {
-      await fetch("/api/admin/events", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "toggleRsvpPhase",
-          eventId: ev.id,
-          rsvpPhase: nextPhase,
-        }),
-      });
-    } catch {
-      setEvents((prev) =>
-        prev.map((item) =>
-          item.id === ev.id ? { ...item, rsvpPhase: ev.rsvpPhase } : item
-        )
-      );
-    }
-  };
-
-  const handleSaveRunDevSettings = async (eventId: string, change: RunDevSettingsChange) => {
-    if (relaySave?.pending) return false;
-    setRelaySave({ eventId, pending: true });
+  const handleSaveEventSettings = async (eventId: string, change: EventSettingsChange) => {
+    if (settingsSave?.pending) return false;
+    setSettingsSave({ eventId, pending: true });
+    const failure = "Could not save event settings. Try again.";
     try {
       const res = await fetch("/api/admin/events", {
         method: "POST",
@@ -460,40 +326,19 @@ export function AdminClient() {
       });
       const data: { success: true; event: AdminEvent } | { success: false; message?: string } = await res.json();
       if (!res.ok || !data.success) {
-        setRelaySave({
-          eventId,
-          pending: false,
-          message: (!data.success && data.message) || "Could not save relay settings. Try again.",
-        });
+        setSettingsSave({ eventId, pending: false, message: (!data.success && data.message) || failure });
         return false;
       }
-      const saved = data.event;
-      setEvents((prev) =>
-        prev.map((item) =>
-          item.id === eventId
-            ? {
-                ...item,
-                competitionLive: saved.competitionLive,
-                competitionStartAt: saved.competitionStartAt,
-                registrationStartAt: saved.registrationStartAt,
-                registrationEndAt: saved.registrationEndAt,
-                phase1EndAt: saved.phase1EndAt,
-                phase2EndAt: saved.phase2EndAt,
-                rsvpClosed: saved.rsvpClosed,
-                rsvpEnabled: saved.rsvpEnabled,
-              }
-            : item
-        )
-      );
-      setRelaySave(null);
+      setEvents((prev) => prev.map((item) => item.id === eventId ? data.event : item));
+      setSettingsSave(null);
       return true;
     } catch {
-      setRelaySave({ eventId, pending: false, message: "Could not save relay settings. Try again." });
+      setSettingsSave({ eventId, pending: false, message: failure });
       return false;
     }
   };
 
-  const setScheduleDraft = (eventId: string, field: RunDevScheduleField, value: string | undefined) => {
+  const setScheduleDraft = (eventId: string, field: EventScheduleField, value: string | undefined) => {
     setScheduleDrafts((prev) => ({
       ...prev,
       [eventId]: { ...prev[eventId], [field]: value },
@@ -502,15 +347,15 @@ export function AdminClient() {
 
   const handleUpdateSchedule = async (
     ev: AdminEvent,
-    field: RunDevScheduleField,
+    field: EventScheduleField,
     value: string
   ) => {
     const timestamp = value ? new Date(value).getTime() : null;
     if (timestamp !== null && !Number.isFinite(timestamp)) {
-      setRelaySave({ eventId: ev.id, pending: false, message: "Enter a valid date and time." });
+      setSettingsSave({ eventId: ev.id, pending: false, message: "Enter a valid date and time." });
       return;
     }
-    const saved = await handleSaveRunDevSettings(ev.id, {
+    const saved = await handleSaveEventSettings(ev.id, {
       action: "updateSchedules",
       [field]: timestamp === null ? "" : new Date(timestamp).toISOString(),
     });
@@ -1025,17 +870,18 @@ export function AdminClient() {
   const attendedCount = rsvps.filter((r) => r.attended).length;
 
   const renderEventCard = (ev: AdminEvent) => {
-    const isOpen = !ev.rsvpClosed;
-    const isToggling = togglingRsvpId === ev.id;
-    const savingRelay = relaySave?.pending === true;
-    const relaySaveError = relaySave?.eventId === ev.id && !relaySave.pending ? relaySave.message : null;
+    const registration = getEventRegistrationState(ev, scheduleNow);
+    const ticketPhase = isRunDevTicketPhase(ev);
+    const registrationLabel = ticketPhase ? "Ticket lookup" : "Registration";
+    const paused = isRegistrationPaused(ev);
+    const savingSettings = settingsSave?.pending === true;
+    const settingsResult = settingsSave?.eventId === ev.id ? settingsSave : null;
     const scheduleDraft = scheduleDrafts[ev.id];
     const startTimeEdited = scheduleDraft?.competitionStartAt !== undefined;
     const competitionLabel = ev.competitionStartAt
       ? ev.competitionLive ? "Scheduled Start Enabled" : "Enable Scheduled Start"
       : ev.competitionLive ? "Competition Live" : "Start Competition";
     const certOpen = Boolean(ev.certificateAvailable);
-    const isTogglingCert = togglingCertId === ev.id;
     const certStat = certStats.byEvent.find(
       (c) =>
         c.eventId === ev.id ||
@@ -1059,8 +905,8 @@ export function AdminClient() {
               {/* 1-Tap Certificate Open/Closed Toggle */}
               <button
                 type="button"
-                disabled={isTogglingCert}
-                onClick={() => handleToggleEventCert(ev)}
+                disabled={savingSettings}
+                onClick={() => void handleSaveEventSettings(ev.id, { action: "toggleCert", certOpen: !certOpen })}
                 title="Click to toggle Certificate downloads open/closed"
                 className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-md text-[11px] font-medium border transition-colors cursor-pointer disabled:opacity-60 ${
                   certOpen
@@ -1074,30 +920,26 @@ export function AdminClient() {
                   }`}
                 />
                 <span>
-                  {isTogglingCert ? "Updating..." : certOpen ? "Cert Open" : "Cert Closed"}
+                  {certOpen ? "Cert Open" : "Cert Closed"}
                 </span>
               </button>
 
-              {/* 1-Tap RSVP On/Off Toggle */}
+              <span className={`px-2 py-1 rounded-md text-[11px] font-medium border ${
+                registration.status === "open"
+                  ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60"
+                  : registration.status === "scheduled"
+                    ? "bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800/60"
+                    : "bg-[#F2F1EC] dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 border-zinc-800/15 dark:border-zinc-700"
+              }`}>
+                {registrationLabel} {registration.status}
+              </span>
               <button
                 type="button"
-                disabled={isToggling}
-                onClick={() => handleToggleEventRsvp(ev)}
-                title="Click to toggle RSVP registration open/closed"
-                className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-md text-[11px] font-medium border transition-colors cursor-pointer disabled:opacity-60 ${
-                  isOpen
-                    ? "bg-[#E6F4EA] dark:bg-emerald-950/40 text-[#137333] dark:text-emerald-300 border-[#34A853]/30 hover:bg-[#d7eedd]"
-                    : "bg-[#F2F1EC] dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 border-zinc-800/15 dark:border-zinc-700 hover:bg-zinc-200/60"
-                }`}
+                disabled={savingSettings}
+                onClick={() => void handleSaveEventSettings(ev.id, { action: "toggleRsvp", rsvpOpen: paused })}
+                className={`${RETRO_BTN_SECONDARY} px-2 py-1 text-[11px] font-medium disabled:opacity-60`}
               >
-                <span
-                  className={`w-1.5 h-1.5 rounded-full ${
-                    isOpen ? "bg-[#34A853]" : "bg-zinc-400"
-                  }`}
-                />
-                <span>
-                  {isToggling ? "Updating..." : isOpen ? "RSVP Open" : "RSVP Closed"}
-                </span>
+                {paused ? "Resume" : "Pause"} {registrationLabel.toLowerCase()}
               </button>
             </div>
           </div>
@@ -1127,8 +969,9 @@ export function AdminClient() {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2.5 border-t border-zinc-800/10 dark:border-zinc-800">
           <button
             type="button"
-            onClick={() => handleToggleVisibility(ev)}
-            className={`min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border-[1.5px] text-xs font-medium transition-colors cursor-pointer ${
+            disabled={savingSettings}
+            onClick={() => void handleSaveEventSettings(ev.id, { action: "toggleVisibility", hiddenOnSite: !ev.hiddenOnSite })}
+            className={`min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border-[1.5px] text-xs font-medium transition-colors cursor-pointer disabled:opacity-60 ${
               ev.hiddenOnSite
                 ? "border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300"
                 : "border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-300"
@@ -1150,9 +993,13 @@ export function AdminClient() {
           {ev.isRunDev && (
             <button
               type="button"
-              onClick={() => handleToggleRsvpPhase(ev)}
-              className={`${RETRO_BTN_SECONDARY} min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium`}
-              title="Switch between Phase A (Registration Only) and Phase B (RSVP + Squad QR)"
+              disabled={savingSettings}
+              onClick={() => void handleSaveEventSettings(ev.id, {
+                action: "toggleRsvpPhase",
+                rsvpPhase: ticketPhase ? "registration" : "rsvp_open",
+              })}
+              className={`${RETRO_BTN_SECONDARY} min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium disabled:opacity-60`}
+              title="Switch between Phase A registration and Phase B ticket lookup"
             >
               <span>
                 {ev.rsvpPhase === "rsvp_open" ? "Phase B: RSVP + QR" : "Phase A: Reg Only"}
@@ -1163,10 +1010,10 @@ export function AdminClient() {
           {ev.isRunDev && (
             <button
               type="button"
-              disabled={savingRelay || (!ev.competitionLive && startTimeEdited)}
+              disabled={savingSettings || (!ev.competitionLive && startTimeEdited)}
               aria-pressed={Boolean(ev.competitionLive)}
               aria-describedby={`relay-schedule-help-${ev.id}`}
-              onClick={() => void handleSaveRunDevSettings(ev.id, { action: "toggleCompetition", competitionLive: !ev.competitionLive })}
+              onClick={() => void handleSaveEventSettings(ev.id, { action: "toggleCompetition", competitionLive: !ev.competitionLive })}
               className={`min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border-[1.5px] text-xs font-medium transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
                 ev.competitionLive
                   ? "border-emerald-400 bg-emerald-600 text-white"
@@ -1174,7 +1021,7 @@ export function AdminClient() {
               }`}
             >
               <span>
-                {savingRelay && relaySave.eventId === ev.id ? "Saving Relay Settings..." : competitionLabel}
+                {competitionLabel}
               </span>
             </button>
           )}
@@ -1257,9 +1104,9 @@ export function AdminClient() {
                     <input
                       type="datetime-local"
                       aria-label={label}
-                      aria-describedby={field === "competitionStartAt" ? `relay-schedule-help-${ev.id}` : undefined}
+                      aria-describedby={`relay-schedule-help-${ev.id}`}
                       value={draft ?? localVal}
-                      disabled={savingRelay}
+                      disabled={savingSettings}
                       onChange={(e) => {
                         const value = e.currentTarget.value;
                         setScheduleDraft(ev.id, field, value === localVal ? undefined : value);
@@ -1269,7 +1116,7 @@ export function AdminClient() {
                     {draft && (
                       <button
                         type="button"
-                        disabled={savingRelay}
+                        disabled={savingSettings}
                         aria-label={`Save ${label}`}
                         onClick={() => void handleUpdateSchedule(ev, field, draft)}
                         className={`${RETRO_BTN_PRIMARY} min-h-[32px] px-3 text-xs font-medium shrink-0 disabled:opacity-60`}
@@ -1280,7 +1127,7 @@ export function AdminClient() {
                     {(rawVal || draft) && (
                       <button
                         type="button"
-                        disabled={savingRelay}
+                        disabled={savingSettings}
                         aria-label={`Clear ${label}`}
                         onClick={() => void handleUpdateSchedule(ev, field, "")}
                         className="min-h-[32px] px-2.5 rounded-lg border border-rose-200 dark:border-rose-900/60 bg-rose-50/70 dark:bg-rose-950/30 text-xs font-medium text-rose-700 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-950/60 transition-colors cursor-pointer shrink-0 disabled:opacity-60"
@@ -1294,14 +1141,13 @@ export function AdminClient() {
             })}
             <p id={`relay-schedule-help-${ev.id}`} className="text-zinc-600 dark:text-zinc-400">
               {ev.isRunDev && startTimeEdited
-                ? "Save or clear the edited start time before enabling the relay."
-                : "Times use this device's time zone. Set Registration Starts / Ends to show live countdowns on the main site."}
+                ? "Save or clear the edited session start before enabling the relay."
+                : "Times use this device’s time zone. A saved registration start opens sign-ups automatically unless paused."}
             </p>
-            {relaySaveError && (
-              <p role="alert" className="text-rose-700 dark:text-rose-400">{relaySaveError}</p>
-            )}
           </div>
         )}
+        {settingsResult?.pending && <p role="status" className="text-xs text-zinc-600 dark:text-zinc-400">Saving event settings…</p>}
+        {settingsResult?.pending === false && <p role="alert" className="text-xs text-rose-700 dark:text-rose-400">{settingsResult.message}</p>}
       </div>
     );
   };
@@ -2454,6 +2300,7 @@ export function AdminClient() {
               <StudentRsvpFlow
                 key={previewEvent.id}
                 event={previewEvent}
+                now={scheduleNow}
                 isPreviewMode={true}
                 onTestRsvpCreated={() => {
                   loadDashboardData();

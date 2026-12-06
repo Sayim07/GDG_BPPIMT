@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ArrowUpRight,
@@ -18,7 +19,7 @@ import {
   Award,
   XCircle,
 } from "lucide-react";
-import { DetailedEvent, DIRECT_EVENT_RSVP_URL } from "@/data/all-events";
+import { DIRECT_EVENT_RSVP_URL } from "@/data/all-events";
 import { AdminEvent } from "@/lib/admin-types";
 import { EventCardBanner } from "@/components/sections/events";
 import { RunDevCompetitionCard } from "@/components/sections/rundev-competition-card";
@@ -26,24 +27,29 @@ import { StudentRsvpFlow } from "@/components/sections/student-rsvp-flow";
 import { GridBackground } from "@/components/ui/grid-background";
 import { PaperFoldCountdown } from "@/components/ui/paper-fold-countdown";
 import {
+  formatRegistrationTime,
+  getEventRegistrationState,
   getEventStartCountdown,
-  getRegistrationCountdownState,
+  isRunDevTicketPhase,
 } from "@/lib/rundev-competition";
+import { useEventRefresh } from "@/lib/use-event-refresh";
 
 interface EventDetailViewProps {
   event: AdminEvent;
+  initialNow: number;
 }
 
 type TabKey = "about" | "highlights" | "prerequisites" | "venue";
 
-export function EventDetailView({ event }: EventDetailViewProps) {
-  const isRsvpClosed =
-    Boolean(event.rsvpClosed) || (event.status === "past" && !event.rsvpEnabled);
+export function EventDetailView({ event, initialNow }: EventDetailViewProps) {
+  const router = useRouter();
+  const refreshEvent = useCallback(() => router.refresh(), [router]);
+  useEventRefresh(refreshEvent);
+
+  const ticketPhase = isRunDevTicketPhase(event);
+  const registrationLabel = ticketPhase ? "Ticket lookup" : "Registration";
   const isPast = event.status === "past";
   const hasCertificate = Boolean(event.certificateAvailable);
-  const actionUrl = isPast
-    ? event.recapUrl || DIRECT_EVENT_RSVP_URL
-    : event.rsvpUrl || DIRECT_EVENT_RSVP_URL;
 
   const [activeTab, setActiveTab] = useState<TabKey>("about");
   const [showRsvpForm, setShowRsvpForm] = useState(false);
@@ -72,13 +78,38 @@ export function EventDetailView({ event }: EventDetailViewProps) {
     event.competitionStartAt,
   ]);
 
-  const countdownState =
-    countdownNow !== null ? getRegistrationCountdownState(event, countdownNow) : null;
+  const now = countdownNow ?? initialNow;
+  const registration = getEventRegistrationState(event, now);
   const eventCountdown =
-    countdownNow !== null ? getEventStartCountdown(event, countdownNow) : null;
-  const isBeforeOpen = countdownState?.status === "before_open";
-  const effectiveRsvpClosed =
-    !isBeforeOpen && (isRsvpClosed || countdownState?.status === "ended");
+    countdownNow !== null ? getEventStartCountdown(event, now) : null;
+  const opensAt = registration.status === "scheduled"
+    ? formatRegistrationTime(registration.countdown.targetIso)
+    : null;
+  const registrationStatusLabel = `${registrationLabel} ${registration.status === "scheduled" ? "opens soon" : registration.status}`;
+  const recapUrl = event.recapUrl || (registration.status === "open" ? DIRECT_EVENT_RSVP_URL : null);
+
+  const actionTitle = isPast
+    ? "Official Event Recap & Details"
+    : registration.status === "open"
+      ? ticketPhase ? "Find Your Squad & QR Ticket" : "Secure Your Seat Today"
+      : `${registrationLabel} ${registration.status === "scheduled" ? "Opening Soon" : "Closed"}`;
+  const actionDescription = isPast
+    ? hasCertificate
+      ? "Attendees who checked in can now verify and download their event certificate."
+      : "This event has concluded. Explore the highlights and event details above."
+    : registration.status === "scheduled"
+      ? `${registrationLabel} opens on ${opensAt}.`
+      : registration.status === "closed"
+        ? registration.reason === "ended"
+          ? `The ${registrationLabel.toLowerCase()} deadline has passed.`
+          : registration.reason === "competition"
+            ? "The Run Dev relay has started."
+            : `${registrationLabel} is not available right now.`
+        : ticketPhase
+          ? "Use the name or email you registered with to find your squad and get your QR entry pass."
+          : event.isRunDev
+            ? "Register now. Your squad and QR entry pass will be available once squads are published."
+            : "Register on the GDG BPPIMT portal to get your QR entry pass.";
 
   const handleOpenRsvp = () => {
     setShowRsvpForm(true);
@@ -135,34 +166,23 @@ export function EventDetailView({ event }: EventDetailViewProps) {
             )}
             <span
               className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-mono font-black uppercase border-2 border-black shadow-[2.5px_2.5px_0px_0px_#000] ${
-                countdownState?.status === "before_open"
-                  ? "bg-[#4285F4] text-white"
-                  : isPast
+                isPast
                   ? "bg-zinc-200 dark:bg-zinc-800 text-black dark:text-white"
-                  : "bg-[#34A853] text-white"
+                  : "bg-[#34A853] text-black"
               }`}
             >
-              <span
-                className={`w-2 h-2 rounded-full ${
-                  countdownState?.status === "before_open"
-                    ? "bg-white animate-pulse"
-                    : isPast
-                    ? "bg-zinc-400"
-                    : "bg-white animate-pulse"
-                }`}
-              />
-              <span>
-                {countdownState?.status === "before_open"
-                  ? `Opens in ${countdownState.formatted}`
-                  : isPast
-                  ? "Concluded Event"
-                  : "Upcoming Event"}
-              </span>
+              <span className={`w-2 h-2 rounded-full ${isPast ? "bg-zinc-400" : "bg-black/70"}`} />
+              <span>{isPast ? "Concluded Event" : "Upcoming Event"}</span>
             </span>
-            {countdownState?.status === "open_countdown" && !effectiveRsvpClosed && !isPast && (
+            {!isPast && (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-mono font-black uppercase bg-[#E8F0FE] dark:bg-blue-950 text-[#1967D2] dark:text-blue-300 border-2 border-black shadow-[2.5px_2.5px_0px_0px_#000]">
+                {registrationStatusLabel}
+              </span>
+            )}
+            {!isPast && registration.status === "open" && registration.countdown && (
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-mono font-black uppercase bg-[#FFE600] text-black border-2 border-black shadow-[2.5px_2.5px_0px_0px_#000] tabular-nums">
                 <Clock className="w-3.5 h-3.5" />
-                <span>Closes in {countdownState.formatted}</span>
+                <span>Closes in {registration.countdown.formatted}</span>
               </span>
             )}
             {hasCertificate ? (
@@ -255,12 +275,12 @@ export function EventDetailView({ event }: EventDetailViewProps) {
         </div>
 
         {/* Dedicated Big Paper-Folding Countdown Section */}
-        {isBeforeOpen ? (
+        {!isPast && registration.status === "scheduled" ? (
           <PaperFoldCountdown
-            remainingMs={countdownState.remainingMs}
-            badgeText="REGISTRATION COUNTDOWN"
-            title="Registrations Opening Soon"
-            subtitle={`Opens ${new Date(countdownState.targetIso).toLocaleString()}`}
+            remainingMs={registration.countdown.remainingMs}
+            badgeText={ticketPhase ? "TICKET LOOKUP COUNTDOWN" : "REGISTRATION COUNTDOWN"}
+            title={actionTitle}
+            subtitle={`Opens ${opensAt}`}
             accentColor="amber"
           />
         ) : eventCountdown?.status === "upcoming" ? (
@@ -472,101 +492,73 @@ export function EventDetailView({ event }: EventDetailViewProps) {
           <div className="p-5 sm:p-8 rounded-2xl border-[2.5px] border-black dark:border-white/90 bg-[#E8F0FE] dark:bg-[#1a2538] shadow-[6px_6px_0px_0px_#000] dark:shadow-[6px_6px_0px_0px_rgba(255,255,255,0.85)] flex flex-col md:flex-row items-start md:items-center justify-between gap-5">
             <div>
               <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded text-[10px] font-mono font-black uppercase bg-[#FFE600] text-black border-[1.5px] border-black shadow-[1.5px_1.5px_0px_0px_#000] mb-2">
-                {isBeforeOpen
-                  ? "RSVP STATUS: COMING SOON"
-                  : effectiveRsvpClosed && !isPast
-                  ? "RSVP STATUS: UPCOMING"
-                  : effectiveRsvpClosed
-                  ? "RSVP STATUS: CLOSED"
-                  : isPast
-                  ? "ARCHIVE STATUS: CONCLUDED"
-                  : "STATUS: ACTION REQUIRED"}
+                {isPast ? "Event archive" : registrationStatusLabel}
               </div>
               <h3 className="font-heading text-lg sm:text-2xl font-black text-black dark:text-white uppercase tracking-tight">
-                {isBeforeOpen || (effectiveRsvpClosed && !isPast)
-                  ? "Registrations Opening Soon"
-                  : effectiveRsvpClosed
-                  ? "Event Registrations Closed"
-                  : isPast
-                  ? "Official Event Recap & Details"
-                  : "Secure Your Seat Today"}
+                {actionTitle}
               </h3>
               <p className="text-xs sm:text-sm text-zinc-700 dark:text-zinc-300 font-medium mt-1 max-w-xl">
-                {isBeforeOpen
-                  ? `Registrations will open on ${new Date(countdownState.targetIso).toLocaleString()}. Come back once the timer finishes to grab your seat.`
-                  : effectiveRsvpClosed && !isPast
-                  ? "This upcoming event is on the schedule. Registrations have not opened yet—check back soon!"
-                  : hasCertificate
-                  ? "Event has concluded. Attendees who checked in can now verify and download their official Event Certificate."
-                  : isPast
-                  ? "Explore the official session recap, highlights, and resources on the GDG Community platform."
-                  : "Register directly on our GDG BPPIMT portal to get your instant QR Entry Pass."}
+                {actionDescription}
               </p>
             </div>
 
             <div className="w-full md:w-auto flex flex-col sm:flex-row items-stretch sm:items-center gap-3 flex-shrink-0">
-              {isBeforeOpen ? (
-                <div className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl border-[2.5px] border-black bg-[#4285F4] text-white font-mono font-black text-xs sm:text-sm uppercase tracking-wider shadow-[3px_3px_0px_0px_#000] select-none tabular-nums">
-                  <Clock className="w-4 h-4" />
-                  <span>Opens in {countdownState.formatted}</span>
-                </div>
-              ) : effectiveRsvpClosed && !isPast ? (
-                <div className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl border-[2.5px] border-black bg-[#34A853] text-white font-mono font-black text-xs sm:text-sm uppercase tracking-wider shadow-[3px_3px_0px_0px_#000] select-none">
-                  <Clock className="w-4 h-4" />
-                  <span>Upcoming</span>
-                </div>
-              ) : effectiveRsvpClosed ? (
+              {isPast ? (
                 <>
-                  {/* RSVP Closed Button */}
-                  <div className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl border-[2.5px] border-black bg-zinc-200 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 font-mono font-black text-xs sm:text-sm uppercase tracking-wider shadow-[3px_3px_0px_0px_#000] cursor-not-allowed select-none">
-                    <XCircle className="w-4 h-4 text-zinc-500" />
-                    <span>RSVP Closed</span>
-                  </div>
-
-                  {/* Certificate Status Button (only for past/concluded events) */}
+                  {recapUrl && (
+                    <Link
+                      href={recapUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl border-[2.5px] border-black bg-[#1967D2] hover:bg-[#1557b0] text-white font-mono font-black text-xs sm:text-sm uppercase shadow-[3px_3px_0px_0px_#000] transition-colors"
+                    >
+                      <span>View Official Recap</span>
+                      <ArrowUpRight className="w-4 h-4" />
+                    </Link>
+                  )}
                   {hasCertificate ? (
                     <Link
                       href={`/certificate?eventId=${event.id}`}
-                      className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl border-[2.5px] border-black bg-[#34A853] hover:bg-[#2d9249] text-white font-mono font-black text-xs sm:text-sm uppercase tracking-wider shadow-[4px_4px_0px_0px_#000] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[2px_2px_0px_0px_#000] active:translate-x-[4px] active:translate-y-[4px] active:shadow-none transition-[transform,box-shadow,background-color] cursor-pointer"
+                      className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl border-[2.5px] border-black bg-[#34A853] hover:bg-[#2d9249] text-black font-mono font-black text-xs sm:text-sm uppercase tracking-wider shadow-[4px_4px_0px_0px_#000] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[2px_2px_0px_0px_#000] active:translate-x-[4px] active:translate-y-[4px] active:shadow-none transition-[transform,box-shadow,background-color] cursor-pointer"
                     >
-                      <Award className="w-4 h-4 text-yellow-300" />
+                      <Award className="w-4 h-4" />
                       <span>Get Your Certificate</span>
                     </Link>
-                  ) : isPast ? (
+                  ) : (
                     <div className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl border-[2.5px] border-black bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 font-mono font-black text-xs sm:text-sm uppercase tracking-wider shadow-[3px_3px_0px_0px_#000] select-none">
                       <Clock className="w-4 h-4 text-amber-600 dark:text-amber-300" />
                       <span>Certificates Coming Soon</span>
                     </div>
-                  ) : null}
+                  )}
                 </>
-              ) : !isPast ? (
+              ) : registration.status === "scheduled" ? (
+                <div className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl border-[2.5px] border-black bg-[#1967D2] text-white font-mono font-black text-xs sm:text-sm uppercase tracking-wider shadow-[3px_3px_0px_0px_#000] select-none tabular-nums">
+                  <Clock className="w-4 h-4" />
+                  <span>Opens in {registration.countdown.formatted}</span>
+                </div>
+              ) : registration.status === "closed" ? (
+                <div className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl border-[2.5px] border-black bg-zinc-200 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 font-mono font-black text-xs sm:text-sm uppercase tracking-wider shadow-[3px_3px_0px_0px_#000] select-none">
+                  <XCircle className="w-4 h-4 text-zinc-500" />
+                  <span>Closed</span>
+                </div>
+              ) : (
                 <button
                   type="button"
                   onClick={handleOpenRsvp}
-                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-7 py-3.5 sm:px-8 sm:py-4 rounded-xl border-[2.5px] border-black bg-[#4285F4] hover:bg-[#3367D6] text-white font-mono font-black text-xs sm:text-sm uppercase tracking-wider shadow-[4px_4px_0px_0px_#000] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[2px_2px_0px_0px_#000] active:translate-x-[4px] active:translate-y-[4px] active:shadow-none transition-[transform,box-shadow,background-color] cursor-pointer"
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-7 py-3.5 sm:px-8 sm:py-4 rounded-xl border-[2.5px] border-black bg-[#1967D2] hover:bg-[#1557b0] text-white font-mono font-black text-xs sm:text-sm uppercase tracking-wider shadow-[4px_4px_0px_0px_#000] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[2px_2px_0px_0px_#000] active:translate-x-[4px] active:translate-y-[4px] active:shadow-none transition-[transform,box-shadow,background-color] cursor-pointer"
                 >
-                  <span>Register / RSVP Now</span>
+                  <span>{ticketPhase ? "Find My Ticket" : "Register / RSVP Now"}</span>
                   <ArrowUpRight className="w-4 h-4" />
                 </button>
-              ) : (
-                <Link
-                  href={actionUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-7 py-3.5 sm:px-8 sm:py-4 rounded-xl border-[2.5px] border-black bg-[#4285F4] hover:bg-[#3367D6] text-white font-mono font-black text-xs sm:text-sm uppercase tracking-wider shadow-[4px_4px_0px_0px_#000] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[2px_2px_0px_0px_#000] active:translate-x-[4px] active:translate-y-[4px] active:shadow-none transition-[transform,box-shadow,background-color] cursor-pointer"
-                >
-                  <span>View Official Recap</span>
-                  <ArrowUpRight className="w-4 h-4" />
-                </Link>
               )}
             </div>
           </div>
         </div>
 
         {/* Inline Student RSVP Form & QR Pass on Main Website */}
-        {!effectiveRsvpClosed && !isBeforeOpen && showRsvpForm && (
+        {!isPast && showRsvpForm && (
           <div id="rsvp-form" className="pt-2">
-            <StudentRsvpFlow event={event} />
+            <StudentRsvpFlow event={event} now={now} />
           </div>
         )}
       </div>

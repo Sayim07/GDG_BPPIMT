@@ -1,4 +1,5 @@
 import type { DetailedEvent } from "@/data/all-events";
+import type { AdminEvent } from "@/lib/admin-types";
 
 export type RunDevCompetitionSettings = Pick<DetailedEvent, "competitionLive" | "competitionStartAt">;
 
@@ -23,81 +24,64 @@ export function formatRunDevCountdown(remainingMs: number): string {
   return `${days > 0 ? `${days}d ` : ""}${pad(hours)}h ${pad(minutes)}m ${pad(seconds)}s`;
 }
 
-export type RegistrationCountdownInfo =
-  | {
-      status: "before_open";
-      label: string;
-      remainingMs: number;
-      formatted: string;
-      targetIso: string;
-    }
-  | {
-      status: "open_countdown";
-      label: string;
-      remainingMs: number;
-      formatted: string;
-      targetIso: string;
-    }
-  | {
-      status: "ended";
-      label: string;
-      targetIso: string;
-    };
+type RegistrationControls = Pick<AdminEvent, "registrationPaused" | "rsvpClosed" | "registrationStartAt">;
 
-/**
- * Computes the live registration countdown state for any event.
- * Checks `registrationStartAt` first, then the active closing timestamp
- * (`phase1EndAt` / `phase2EndAt` for RunDev, or `registrationEndAt` for general events).
- */
-export function getRegistrationCountdownState(
-  event: Pick<
-    DetailedEvent,
-    "isRunDev" | "rsvpPhase" | "registrationStartAt" | "registrationEndAt" | "phase1EndAt" | "phase2EndAt"
-  >,
-  nowMs: number
-): RegistrationCountdownInfo | null {
-  if (event.registrationStartAt) {
-    const startMs = Date.parse(event.registrationStartAt);
-    if (Number.isFinite(startMs) && startMs > nowMs) {
-      const remainingMs = startMs - nowMs;
-      return {
-        status: "before_open",
-        label: "Opens in",
-        remainingMs,
-        formatted: formatRunDevCountdown(remainingMs),
-        targetIso: event.registrationStartAt,
-      };
-    }
+type RegistrationEvent = RegistrationControls & RunDevCompetitionSettings & Pick<
+  AdminEvent,
+  "status" | "rsvpEnabled" | "isRunDev" | "rsvpPhase" | "registrationEndAt" | "phase1EndAt" | "phase2EndAt"
+>;
+
+type RegistrationCountdown = { remainingMs: number; formatted: string; targetIso: string };
+
+type EventRegistrationState =
+  | { status: "scheduled"; countdown: RegistrationCountdown }
+  | { status: "open"; countdown?: RegistrationCountdown }
+  | { status: "closed"; reason: "past" | "paused" | "ended" | "competition" };
+
+export function isRunDevTicketPhase(event: Pick<DetailedEvent, "isRunDev" | "rsvpPhase">): boolean {
+  return Boolean(event.isRunDev && event.rsvpPhase === "rsvp_open");
+}
+
+export function isRegistrationPaused(event: RegistrationControls): boolean {
+  // A saved start takes over the legacy manual switch until an organizer explicitly pauses it.
+  return event.registrationPaused === true || (
+    !Number.isFinite(Date.parse(event.registrationStartAt ?? "")) && Boolean(event.rsvpClosed)
+  );
+}
+
+export function getEventRegistrationState(event: RegistrationEvent, nowMs: number): EventRegistrationState {
+  const startIso = event.registrationStartAt;
+  const startMs = Date.parse(startIso ?? "");
+  if (event.status === "past" && (Number.isFinite(startMs) || !event.rsvpEnabled)) {
+    return { status: "closed", reason: "past" };
+  }
+  if (event.isRunDev && getRunDevStartState(event, nowMs).phase === "live") {
+    return { status: "closed", reason: "competition" };
   }
 
   const endIso = event.isRunDev
-    ? event.rsvpPhase === "rsvp_open"
-      ? event.phase2EndAt
-      : event.phase1EndAt
+    ? (isRunDevTicketPhase(event) ? event.phase2EndAt : event.phase1EndAt)
     : event.registrationEndAt;
+  const endMs = Date.parse(endIso ?? "");
+  if (endMs <= nowMs) return { status: "closed", reason: "ended" };
+  if (isRegistrationPaused(event)) return { status: "closed", reason: "paused" };
 
-  if (endIso) {
-    const endMs = Date.parse(endIso);
-    if (Number.isFinite(endMs)) {
-      if (endMs > nowMs) {
-        const remainingMs = endMs - nowMs;
-        return {
-          status: "open_countdown",
-          label: "Closes in",
-          remainingMs,
-          formatted: formatRunDevCountdown(remainingMs),
-          targetIso: endIso,
-        };
-      }
-      return {
-        status: "ended",
-        label: "Registration ended",
-        targetIso: endIso,
-      };
-    }
-  }
+  const countdown = (targetIso: string, targetMs: number): RegistrationCountdown => ({
+    targetIso,
+    remainingMs: targetMs - nowMs,
+    formatted: formatRunDevCountdown(targetMs - nowMs),
+  });
+  if (startIso && startMs > nowMs) return { status: "scheduled", countdown: countdown(startIso, startMs) };
+  return endIso && endMs > nowMs
+    ? { status: "open", countdown: countdown(endIso, endMs) }
+    : { status: "open" };
+}
 
-  return null;
+export function formatRegistrationTime(iso: string): string {
+  return new Date(iso).toLocaleString("en-IN", {
+    timeZone: "Asia/Kolkata", day: "numeric", month: "short",
+    hour: "numeric", minute: "2-digit", timeZoneName: "short",
+  });
 }
 
 export type EventStartCountdownInfo =
@@ -114,7 +98,7 @@ export type EventStartCountdownInfo =
 
 /**
  * Computes live countdown from `nowMs` to when the event itself starts
- * (`competitionStartAt` if set, otherwise `event.date` in local time).
+ * (`competitionStartAt` if set, otherwise `event.date` in campus time).
  */
 export function getEventStartCountdown(
   event: Pick<DetailedEvent, "status" | "date" | "competitionStartAt">,
@@ -127,12 +111,7 @@ export function getEventStartCountdown(
     targetMs = Date.parse(event.competitionStartAt);
   } else if (event.date) {
     const trimmed = event.date.trim();
-    if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
-      const [y, m, d] = trimmed.split("-").map(Number);
-      targetMs = new Date(y, m - 1, d, 0, 0, 0).getTime();
-    } else {
-      targetMs = Date.parse(trimmed);
-    }
+    targetMs = Date.parse(/^\d{4}-\d{2}-\d{2}$/.test(trimmed) ? `${trimmed}T00:00:00+05:30` : trimmed);
   }
 
   if (!Number.isFinite(targetMs)) return null;

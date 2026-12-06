@@ -17,13 +17,11 @@ import {
 import { FoldText } from "@/components/ui/fold-text";
 import { AdminEvent } from "@/lib/admin-types";
 import {
+  getEventRegistrationState,
   getEventStartCountdown,
-  getRegistrationCountdownState,
+  isRunDevTicketPhase,
 } from "@/lib/rundev-competition";
-import {
-  ALL_EVENTS,
-  DetailedEvent,
-} from "@/data/all-events";
+import { useEventRefresh } from "@/lib/use-event-refresh";
 
 type Tab = "upcoming" | "past";
 
@@ -384,48 +382,45 @@ function SlimArchiveDivider({
 type PastFilter = "all" | "recent" | "2026" | "2025" | "2024";
 
 type TrackItem =
-  | { type: "event"; event: DetailedEvent; isRecent: boolean; originalIndex: number }
+  | { type: "event"; event: AdminEvent; isRecent: boolean; originalIndex: number }
   | { type: "divider"; key: string; label: string; theme: "yellow" | "blue" | "green" };
 
 export function Events({
   isCard = false,
   initialEvents,
+  initialNow,
 }: {
   isCard?: boolean;
-  initialEvents?: AdminEvent[];
-} = {}) {
+  initialEvents: AdminEvent[];
+  initialNow: number;
+}) {
   const [activeTab, setActiveTab] = useState<Tab>("upcoming");
   const [pastFilter, setPastFilter] = useState<PastFilter>("all");
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(true);
-  const [allEvents, setAllEvents] = useState<AdminEvent[]>(
-    initialEvents ?? ALL_EVENTS
-  );
-  const [countdownNow, setCountdownNow] = useState<number | null>(null);
+  const [refreshedEvents, setRefreshedEvents] = useState<AdminEvent[] | null>(null);
+  const allEvents = refreshedEvents ?? initialEvents;
+  const [now, setNow] = useState(initialNow);
+  const hasUpcoming = allEvents.some((event) => event.status === "upcoming");
 
   useEffect(() => {
-    setCountdownNow(Date.now());
-    const hasScheduled = allEvents.some((e) => e.status === "upcoming");
-    if (!hasScheduled) return;
-    const t = window.setInterval(() => setCountdownNow(Date.now()), 1000);
-    return () => window.clearInterval(t);
-  }, [allEvents]);
+    if (!hasUpcoming) return;
+    setNow(Date.now());
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [hasUpcoming]);
 
-  useEffect(() => {
-    let active = true;
-    fetch("/api/events")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (active && Array.isArray(data) && data.length > 0) {
-          setAllEvents(data);
-        }
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
+  const refreshEvents = useCallback(async (signal: AbortSignal) => {
+    const res = await fetch("/api/events", { cache: "no-store", signal });
+    if (!res.ok) return;
+    const events = await res.json();
+    if (!signal.aborted && Array.isArray(events)) {
+      setRefreshedEvents(events);
+      setNow(Date.now());
+    }
   }, []);
+  useEventRefresh(refreshEvents);
 
   const upcoming = useMemo(
     () =>
@@ -856,6 +851,12 @@ export function Events({
               const event = item.event;
               const formattedDate = event.displayDate || event.date || "Upcoming";
               const isFeatured = (!isPastTab && idx === 0) || (isPastTab && item.isRecent);
+              const registration = isPastTab ? null : getEventRegistrationState(event, now);
+              const registrationLabel = isRunDevTicketPhase(event) ? "Ticket lookup" : "Registration";
+              const eventCountdown = registration &&
+                (registration.status === "closed" || !registration.countdown)
+                ? getEventStartCountdown(event, now)
+                : null;
 
               return (
                 <div
@@ -917,40 +918,35 @@ export function Events({
                       )}
 
                       <div className="mt-2.5 space-y-0.5">
-                        {(() => {
-                          if (isPastTab || countdownNow === null) return null;
-                          const regCd = getRegistrationCountdownState(event, countdownNow);
-                          const evCd = getEventStartCountdown(event, countdownNow);
-                          if (regCd && regCd.status !== "ended") {
-                            return (
-                              <p
-                                className={`inline-flex items-center gap-1.5 px-2 py-0.5 mb-1 rounded-md text-[10.5px] font-semibold tabular-nums border ${
-                                  regCd.status === "before_open"
-                                    ? "bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800/60"
-                                    : "bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800/60"
-                                }`}
-                              >
-                                <Clock className="w-3 h-3 flex-shrink-0" />
-                                <span>
-                                  {regCd.label} {regCd.formatted}
-                                </span>
-                              </p>
-                            );
-                          }
-                          if (evCd) {
-                            return (
-                              <p className="inline-flex items-center gap-1.5 px-2 py-0.5 mb-1 rounded-md text-[10.5px] font-semibold tabular-nums border bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800/60">
-                                <Clock className="w-3 h-3 flex-shrink-0" />
-                                <span>
-                                  {evCd.status === "upcoming"
-                                    ? `Event in ${evCd.formatted}`
-                                    : evCd.formatted}
-                                </span>
-                              </p>
-                            );
-                          }
-                          return null;
-                        })()}
+                        {registration && (
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mb-1">
+                            <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[10.5px] font-semibold tabular-nums border ${
+                              registration.status === "scheduled"
+                                ? "bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800/60"
+                                : registration.status === "open"
+                                  ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60"
+                                  : "bg-surface-subtle text-text-secondary border-border-subtle"
+                            }`}>
+                              {registration.status === "scheduled" && <Clock className="w-3 h-3 shrink-0" />}
+                              {registrationLabel} {registration.status === "scheduled"
+                                ? `opens in ${registration.countdown.formatted}`
+                                : registration.status}
+                            </span>
+                            {registration.status === "open" && registration.countdown && (
+                              <span className="text-[10.5px] font-medium text-text-secondary tabular-nums">
+                                Closes in {registration.countdown.formatted}
+                              </span>
+                            )}
+                          </div>
+                        )}
+                        {eventCountdown && (
+                          <p className="flex items-center gap-1.5 text-[10.5px] font-medium text-text-secondary tabular-nums">
+                            <Clock className="w-3 h-3 text-text-tertiary shrink-0" />
+                            {eventCountdown.status === "upcoming"
+                              ? `Event in ${eventCountdown.formatted}`
+                              : eventCountdown.formatted}
+                          </p>
+                        )}
                         {event.time && (
                           <p className="flex items-center gap-1.5 text-[10.5px] font-medium text-text-secondary">
                             <Clock className="w-3 h-3 text-text-tertiary flex-shrink-0" />

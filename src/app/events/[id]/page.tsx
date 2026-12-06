@@ -1,19 +1,13 @@
 import type { Metadata } from "next";
 import { cache } from "react";
 import { notFound } from "next/navigation";
-import { ALL_EVENTS, getEventById } from "@/data/all-events";
-import { getMergedCustomEvents } from "@/lib/admin-store";
-import { AdminEvent } from "@/lib/admin-types";
+import { ALL_EVENTS } from "@/data/all-events";
+import { getMergedEventById } from "@/lib/admin-store";
 import { EventDetailView } from "@/components/sections/event-detail-view";
 
 export const dynamic = "force-dynamic";
 
-const findEventAnywhere = cache(async (id: string): Promise<AdminEvent | undefined> => {
-  const customEvents = await getMergedCustomEvents();
-  const custom = customEvents.find((e) => e.id === id);
-  if (custom) return custom;
-  return getEventById(id);
-});
+const findEventAnywhere = cache(getMergedEventById);
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -143,7 +137,7 @@ export default async function EventDetailPage({ params }: PageProps) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(eventSchema) }}
       />
-      <EventDetailView event={event} />
+      <EventDetailView key={event.id} event={event} initialNow={Date.now()} />
     </>
   );
 }

@@ -25,6 +25,15 @@ Become a part of GDG OnCampus BPPIMT to enhance your skills, network with profes
 
 For more information, visit our website or follow us on [social media](https://gdgbppimt.vercel.app/social). 📲
 
+## Event registration
+
+- In the admin console, set **Registration Starts** and click **Save**. Registration opens automatically at that time, unless you pause it. Without a start time, registration is controlled manually.
+- Use **Registration Ends** to set the deadline. **Pause registration** closes sign-ups immediately; **Resume registration** returns to the saved schedule and does not extend a deadline. Admin inputs use the device's time zone; public dates use India Standard Time.
+- The homepage, events list, and event details show the saved registration status. Open pages check for changes when you return to the tab and roughly every 30 seconds. The **Upcoming** tab describes the event date, not whether registration is open.
+- For Run Dev, **Phase A** accepts sign-ups until its own deadline and gives a registration receipt. Publish squads and switch to **Phase B** to let registered students retrieve their squad and QR ticket until the Phase B deadline, even if Phase A filled up. The relay start is configured separately.
+
+Run the registration rule tests with Node.js 22.6 or newer: `node --experimental-strip-types --test src/lib/rundev-competition.test.mjs`.
+
 ## Run Dev tickets
 
 - All members of a squad see the same **Team ID** (`RUN-...`) on their tickets. Use it to join the relay.

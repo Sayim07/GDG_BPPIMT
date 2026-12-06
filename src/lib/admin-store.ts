@@ -1,10 +1,12 @@
 import fs from "node:fs";
 import path from "node:path";
-import { ALL_EVENTS, getAllEvents, getEventEffectiveStatus } from "@/data/all-events";
+import { ALL_EVENTS, getAllEvents, getEventById, getEventEffectiveStatus } from "@/data/all-events";
 import {
   AdminConfig,
   AdminEvent,
   AdminStoreData,
+  EVENT_SCHEDULE_FIELDS,
+  EventScheduleField,
   RsvpSubmission,
 } from "@/lib/admin-types";
 import { getDb } from "@/lib/mongodb";
@@ -20,7 +22,7 @@ const DEFAULT_STORE: AdminStoreData = {
   },
 };
 
-let memoryStore: AdminStoreData | null = null;
+let volatileStore: AdminStoreData | null = null;
 
 function cloneStore(data: AdminStoreData): AdminStoreData {
   return {
@@ -36,30 +38,27 @@ function cloneStore(data: AdminStoreData): AdminStoreData {
 }
 
 export function readAdminStore(): AdminStoreData {
-  if (memoryStore) {
-    return cloneStore(memoryStore);
-  }
+  if (volatileStore) return cloneStore(volatileStore);
   try {
+    // Admin writes and public reads can run in different Next.js bundles or workers.
     if (fs.existsSync(STORE_PATH)) {
       const raw = fs.readFileSync(STORE_PATH, "utf8");
-      const parsed = JSON.parse(raw) as AdminStoreData;
-      memoryStore = cloneStore(parsed);
-      return cloneStore(memoryStore);
+      return cloneStore(JSON.parse(raw) as AdminStoreData);
     }
   } catch {
-    // Fallback to static import
+    // Fall back to the codebase events if the local store cannot be read.
   }
-  memoryStore = cloneStore(DEFAULT_STORE);
-  return cloneStore(memoryStore);
+  return cloneStore(DEFAULT_STORE);
 }
 
-export function writeAdminStore(next: AdminStoreData): AdminStoreData {
+export function writeAdminStore(next: AdminStoreData, requireFile = false): AdminStoreData {
   const normalized = cloneStore(next);
-  memoryStore = normalized;
   try {
     fs.writeFileSync(STORE_PATH, JSON.stringify(normalized, null, 2), "utf8");
-  } catch {
-    // Read-only filesystem in serverless production; memoryStore + Google Sheets handle persistence
+    volatileStore = null;
+  } catch (error) {
+    if (requireFile) throw error;
+    volatileStore = normalized;
   }
   return cloneStore(normalized);
 }
@@ -136,6 +135,9 @@ export async function syncToGoogleSheet(
     if (!res.ok) {
       return { synced: false, error: `Sheet sync HTTP ${res.status}` };
     }
+    if (payload.action === "saveEvent" && !(await res.json()).success) {
+      return { synced: false, error: "The Sheet did not save the event." };
+    }
     return { synced: true };
   } catch (err) {
     return {
@@ -197,21 +199,18 @@ export async function fetchSheetRsvps(appsScriptUrl: string): Promise<RsvpSubmis
   }
 }
 
+const CLEARABLE_EVENT_FIELDS = new Set<string>(["thumbnailUrl", ...EVENT_SCHEDULE_FIELDS]);
 const RUNTIME_OVERRIDE_KEYS = new Set([
+  ...CLEARABLE_EVENT_FIELDS,
   "hiddenOnSite",
   "rsvpClosed",
   "rsvpEnabled",
+  "registrationPaused",
   "certificateAvailable",
   "rsvpPhase",
   "competitionLive",
-  "competitionStartAt",
-  "registrationStartAt",
-  "registrationEndAt",
-  "phase1EndAt",
-  "phase2EndAt",
   "relayConfig",
   "sheetUrl",
-  "thumbnailUrl",
   "thumbnailPosition",
   "thumbnailFit",
 ]);
@@ -233,7 +232,7 @@ function mergeEventRecord(
       continue;
     }
     if (val !== undefined && val !== null) {
-      if (typeof val === "string" && val.trim() === "" && key !== "thumbnailUrl") {
+      if (typeof val === "string" && val.trim() === "" && !CLEARABLE_EVENT_FIELDS.has(key)) {
         continue;
       }
       if (Array.isArray(val) && val.length === 0 && Array.isArray((anchor as unknown as Record<string, unknown>)[key])) {
@@ -276,45 +275,54 @@ export async function getPersistedRunDevEvent(eventId: string): Promise<AdminEve
   return event?.isRunDev ? event : undefined;
 }
 
-type RunDevEventChanges = Pick<
-  AdminEvent,
-  | "competitionLive"
-  | "competitionStartAt"
-  | "registrationStartAt"
-  | "registrationEndAt"
-  | "phase1EndAt"
-  | "phase2EndAt"
-  | "rsvpClosed"
-  | "rsvpEnabled"
+export type EventSettingsChanges = Pick<AdminEvent,
+  EventScheduleField | "competitionLive" | "rsvpClosed" | "rsvpEnabled" | "registrationPaused" |
+  "rsvpPhase" | "certificateAvailable" | "hiddenOnSite"
 >;
 
-export async function saveRunDevEventSettings(
-  eventId: string,
-  changes: RunDevEventChanges
-): Promise<AdminEvent | null> {
-  const staticEvent = ALL_EVENTS.find((event) => event.id === eventId && event.isRunDev);
-  const initial: AdminEvent | undefined = staticEvent && { ...staticEvent, isCustom: false };
-  if (initial) {
-    for (const field of Object.keys(changes) as (keyof RunDevEventChanges)[]) {
+export async function saveEventSettings(
+  base: AdminEvent,
+  changes: EventSettingsChanges,
+  syncSheet: boolean
+): Promise<AdminEvent> {
+  const store = readAdminStore();
+  let event: AdminEvent;
+  if (process.env.MONGODB_URI) {
+    const initial = { ...base };
+    for (const field of Object.keys(changes) as (keyof EventSettingsChanges)[]) {
       delete initial[field];
+    }
+    const db = await getDb();
+    const saved = await db.collection<AdminEvent>("events").findOneAndUpdate(
+      { id: base.id },
+      { $set: changes, $setOnInsert: initial },
+      { upsert: true, returnDocument: "after", projection: { _id: 0 } }
+    );
+    if (!saved) throw new Error("Event settings were not saved.");
+    event = mergeEventRecord(base, saved);
+  } else {
+    const index = store.events.findIndex((stored) => stored.id === base.id);
+    event = { ...base, ...store.events[index], ...changes };
+    if (index < 0) store.events.unshift(event);
+    else store.events[index] = event;
+    try {
+      writeAdminStore(store, true);
+    } catch (error) {
+      const result = await syncToGoogleSheet(store.config.appsScriptUrl, { action: "saveEvent", event });
+      if (!result.synced) throw error;
+      return event;
     }
   }
 
-  const db = await getDb();
-  return db.collection<AdminEvent>("events").findOneAndUpdate(
-    initial ? { id: eventId } : { id: eventId, isRunDev: true },
-    initial ? { $set: changes, $setOnInsert: initial } : { $set: changes },
-    { upsert: Boolean(initial), returnDocument: "after", projection: { _id: 0 } }
-  );
+  if (syncSheet) {
+    await syncToGoogleSheet(store.config.appsScriptUrl, { action: "saveEvent", event });
+  }
+  return event;
 }
 
-export async function getMergedCustomEvents(): Promise<AdminEvent[]> {
+export async function getMergedCustomEvents(requireDatabase = false): Promise<AdminEvent[]> {
   const store = readAdminStore();
-  const map = new Map<string, AdminEvent>();
-  for (const e of store.events) {
-    if (e && e.id) map.set(e.id, mergeEventRecord(undefined, e));
-  }
-
+  const sheetEventsPromise = fetchSheetEvents(store.config.appsScriptUrl);
   let persistedById: Map<string, AdminEvent> | undefined;
   if (process.env.MONGODB_URI) {
     try {
@@ -323,37 +331,34 @@ export async function getMergedCustomEvents(): Promise<AdminEvent[]> {
         .collection<AdminEvent>("events")
         .find({}, { projection: { _id: 0 } })
         .toArray();
-      persistedById = new Map();
-      for (const e of mongoEvents) {
-        if (!e?.id) continue;
-        persistedById.set(e.id, e);
-        map.set(e.id, mergeEventRecord(map.get(e.id), e));
-      }
-    } catch {
-      // Fallback to local/sheet store if MongoDB is temporarily unreachable
+      persistedById = new Map(mongoEvents.filter((event) => event?.id).map((event) => [event.id, event]));
+    } catch (error) {
+      if (requireDatabase) throw error;
     }
   }
 
-  const sheetEvents = await fetchSheetEvents(store.config.appsScriptUrl);
-  for (const e of sheetEvents) {
-    if (e && e.id) map.set(e.id, mergeEventRecord(map.get(e.id), e));
+  const map = new Map<string, AdminEvent>();
+  // Sheet snapshots are a fallback, not an override of saved organizer settings.
+  for (const source of [await sheetEventsPromise, store.events, persistedById?.values() ?? []]) {
+    for (const e of source) {
+      if (e?.id) map.set(e.id, mergeEventRecord(map.get(e.id), e));
+    }
   }
   return Array.from(map.values(), (e) => {
-    // A sheet snapshot must not override the settings used by the relay API.
-    const staticEvent = ALL_EVENTS.find((event) => event.id === e.id);
-    const source: AdminEvent | undefined = persistedById?.get(e.id) ?? staticEvent;
-    const isRunDev = source?.isRunDev ?? staticEvent?.isRunDev ?? e.isRunDev;
-    if (persistedById && isRunDev) {
-      e = {
-        ...e,
-        isRunDev,
-        ...getRunDevSettings(source),
-        rsvpClosed: source?.rsvpClosed ?? e.rsvpClosed,
-        rsvpEnabled: source?.rsvpEnabled ?? e.rsvpEnabled,
-      };
+    const source: AdminEvent | undefined = persistedById?.get(e.id) ?? ALL_EVENTS.find((event) => event.id === e.id);
+    // The relay start and config are read directly from MongoDB by the relay API.
+    if (persistedById && (source?.isRunDev ?? e.isRunDev)) {
+      const { competitionLive, competitionStartAt, relayConfig } = getRunDevSettings(source);
+      e = { ...e, competitionLive, competitionStartAt, relayConfig };
     }
     return { ...e, status: getEventEffectiveStatus(e) };
   });
+}
+
+export async function getMergedEventById(id: string, requireDatabase = false): Promise<AdminEvent | undefined> {
+  const events = await getMergedCustomEvents(requireDatabase);
+  const normalizedId = id.toLowerCase();
+  return events.find((event) => event.id.toLowerCase() === normalizedId) ?? getEventById(id);
 }
 
 /**
@@ -408,30 +413,6 @@ export async function getMergedRsvps(): Promise<RsvpSubmission[]> {
     if (r && r.ticketId) map.set(r.ticketId, r);
   }
   return Array.from(map.values());
-}
-
-export async function upsertCustomEventAsync(event: AdminEvent): Promise<AdminEvent[]> {
-  try {
-    const store = readAdminStore();
-    const idx = store.events.findIndex((e) => e.id === event.id);
-    if (idx >= 0) {
-      store.events[idx] = event;
-    } else {
-      store.events.unshift(event);
-    }
-    writeAdminStore(store);
-  } catch {
-    // Vercel serverless filesystem can be read-only
-  }
-
-  if (process.env.MONGODB_URI) {
-    const db = await getDb();
-    await db
-      .collection<AdminEvent>("events")
-      .updateOne({ id: event.id }, { $set: event }, { upsert: true });
-  }
-
-  return getMergedCustomEvents();
 }
 
 export function upsertCustomEvent(event: AdminEvent): AdminEvent[] {

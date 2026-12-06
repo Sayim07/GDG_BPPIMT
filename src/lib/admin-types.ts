@@ -44,7 +44,18 @@ export interface RelayConfig {
   };
 }
 
+export const EVENT_SCHEDULE_FIELDS = [
+  "registrationStartAt",
+  "registrationEndAt",
+  "phase1EndAt",
+  "phase2EndAt",
+  "competitionStartAt",
+] as const;
+
+export type EventScheduleField = (typeof EVENT_SCHEDULE_FIELDS)[number];
+
 export interface AdminEvent extends DetailedEvent {
+  registrationPaused?: boolean;
   thumbnailUrl?: string;
   thumbnailPosition?: string; // e.g. "50% 50%" or "50% 20%"
   thumbnailFit?: "cover" | "contain";

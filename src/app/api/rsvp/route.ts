@@ -4,13 +4,14 @@ import { getAdminSession, isSameOriginRequest } from "@/lib/admin-auth";
 import {
   addRsvpSubmission,
   deleteRsvpSubmission,
-  getMergedPublicEvents,
+  getMergedEventById,
   getMergedRsvps,
   readAdminStore,
   syncToGoogleSheet,
   writeAdminStore,
 } from "@/lib/admin-store";
 import { RsvpSubmission } from "@/lib/admin-types";
+import { getEventRegistrationState, isRunDevTicketPhase } from "@/lib/rundev-competition";
 
 interface RsvpRateEntry {
   count: number;
@@ -49,13 +50,9 @@ export async function GET(request: Request) {
   const publicStats = searchParams.get("publicStats") === "1";
 
   if (publicStats && eventId) {
-    const [allRsvps, events] = await Promise.all([
-      getMergedRsvps(),
-      getMergedPublicEvents(),
-    ]);
-    const ev = events.find((e) => e.id === eventId);
-    const count = allRsvps.filter((r) => r.eventId === eventId && !r.isTest).length;
-    const displayCap = ev?.displayCap ?? null;
+    const [allRsvps, event] = await Promise.all([getMergedRsvps(), getMergedEventById(eventId)]);
+    const count = allRsvps.filter((r) => r.eventId === (event?.id ?? eventId) && !r.isTest).length;
+    const displayCap = event?.displayCap ?? null;
     const seatsRemaining =
       displayCap !== null ? Math.max(0, displayCap - count) : null;
     return NextResponse.json({
@@ -63,7 +60,7 @@ export async function GET(request: Request) {
       count,
       displayCap,
       seatsRemaining,
-      isFull: ev?.hardCap ? count >= ev.hardCap : false,
+      isFull: event?.hardCap ? count >= event.hardCap : false,
     });
   }
 
@@ -100,7 +97,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ success: false, message: "Invalid JSON" }, { status: 400 });
   }
 
-  const eventId = typeof body.eventId === "string" ? body.eventId.trim().slice(0, 80) : "";
+  const requestedEventId = typeof body.eventId === "string" ? body.eventId.trim().slice(0, 80) : "";
   const eventTitle =
     typeof body.eventTitle === "string"
       ? body.eventTitle.trim().slice(0, 160)
@@ -109,9 +106,12 @@ export async function POST(request: Request) {
     body.responses && typeof body.responses === "object"
       ? (body.responses as Record<string, string | boolean>)
       : {};
-  const isTest = Boolean(body.isTest);
+  const isTest = body.isTest === true;
+  if (isTest && (!isSameOriginRequest(request) || !(await getAdminSession()))) {
+    return NextResponse.json({ success: false, message: "Admin preview requires sign-in." }, { status: 401 });
+  }
 
-  if (!eventId) {
+  if (!requestedEventId) {
     return NextResponse.json(
       { success: false, message: "Event ID is required." },
       { status: 400 }
@@ -149,24 +149,33 @@ export async function POST(request: Request) {
     );
   }
 
-  // Enforce hardCap on non-test registrations
-  if (!isTest) {
-    const [events, allRsvps] = await Promise.all([
-      getMergedPublicEvents(),
-      getMergedRsvps(),
-    ]);
-    const targetEvent = events.find((e) => e.id === eventId);
-    if (targetEvent?.hardCap) {
-      const currentCount = allRsvps.filter(
-        (r) => r.eventId === eventId && !r.isTest
-      ).length;
-      if (currentCount >= targetEvent.hardCap) {
-        return NextResponse.json(
-          { success: false, message: "Registrations are full." },
-          { status: 409 }
-        );
-      }
-    }
+  let event;
+  try {
+    event = await getMergedEventById(requestedEventId, true);
+  } catch {
+    return NextResponse.json(
+      { success: false, message: "Could not verify registration availability. Try again." },
+      { status: 503 }
+    );
+  }
+  if (!event) {
+    return NextResponse.json({ success: false, message: "Event not found." }, { status: 404 });
+  }
+
+  const eventId = event.id;
+  const allRsvps = !isTest && event.hardCap ? await getMergedRsvps() : [];
+  const registration = getEventRegistrationState(event, Date.now());
+  if ((!isTest && registration.status !== "open") || isRunDevTicketPhase(event)) {
+    const message = registration.status === "scheduled"
+      ? "Registration has not opened yet."
+      : registration.status === "closed"
+        ? "Registration is closed."
+        : "Registration has ended. Use the event page to find your squad and QR ticket.";
+    return NextResponse.json({ success: false, message }, { status: 409 });
+  }
+
+  if (!isTest && event.hardCap && allRsvps.filter((r) => r.eventId === eventId && !r.isTest).length >= event.hardCap) {
+    return NextResponse.json({ success: false, message: "Registrations are full." }, { status: 409 });
   }
 
   // Sanitize response values
@@ -206,6 +215,7 @@ export async function POST(request: Request) {
   return NextResponse.json({
     success: true,
     rsvp: submission,
+    registrationOnly: event.rsvpPhase === "registration",
     sheetSynced: sheetSync.synced,
   });
 }

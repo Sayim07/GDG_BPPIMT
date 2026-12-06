@@ -48,7 +48,7 @@ export default async function Home() {
             </ScrollStackItem>
 
             <ScrollStackItem key="events" id="events">
-              <Events isCard initialEvents={initialEvents} />
+              <Events isCard initialEvents={initialEvents} initialNow={Date.now()} />
             </ScrollStackItem>
           </ScrollStack>
         </div>
