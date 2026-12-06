@@ -188,3 +188,48 @@ svg {
   transform: scale(1.1);
 }
 
+/* ─── Sleek & Slim Modern Global Scrollbar ─── */
+@layer base {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(60, 64, 67, 0.24) transparent;
+  }
+
+  .dark * {
+    scrollbar-color: rgba(232, 234, 237, 0.22) transparent;
+  }
+
+  *::-webkit-scrollbar {
+    width: 5px;
+    height: 5px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background-color: rgba(60, 64, 67, 0.24);
+    border-radius: 9999px;
+  }
+
+  *::-webkit-scrollbar-thumb:hover,
+  *::-webkit-scrollbar-thumb:active {
+    background-color: rgba(60, 64, 67, 0.45);
+  }
+
+  .dark *::-webkit-scrollbar-thumb {
+    background-color: rgba(232, 234, 237, 0.22);
+  }
+
+  .dark *::-webkit-scrollbar-thumb:hover,
+  .dark *::-webkit-scrollbar-thumb:active {
+    background-color: rgba(232, 234, 237, 0.45);
+  }
+
+  *::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+}
+
+
