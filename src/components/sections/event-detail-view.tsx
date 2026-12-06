@@ -39,7 +39,7 @@ type TabKey = "about" | "highlights" | "prerequisites" | "venue";
 export function EventDetailView({ event }: EventDetailViewProps) {
   const isRsvpClosed =
     Boolean(event.rsvpClosed) || (event.status === "past" && !event.rsvpEnabled);
-  const isPast = event.status === "past" || isRsvpClosed;
+  const isPast = event.status === "past";
   const hasCertificate = Boolean(event.certificateAvailable);
   const actionUrl = isPast
     ? event.recapUrl || DIRECT_EVENT_RSVP_URL
@@ -137,7 +137,7 @@ export function EventDetailView({ event }: EventDetailViewProps) {
               className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-mono font-black uppercase border-2 border-black shadow-[2.5px_2.5px_0px_0px_#000] ${
                 countdownState?.status === "before_open"
                   ? "bg-[#4285F4] text-white"
-                  : isRsvpClosed || isPast || countdownState?.status === "ended"
+                  : isPast
                   ? "bg-zinc-200 dark:bg-zinc-800 text-black dark:text-white"
                   : "bg-[#34A853] text-white"
               }`}
@@ -146,7 +146,7 @@ export function EventDetailView({ event }: EventDetailViewProps) {
                 className={`w-2 h-2 rounded-full ${
                   countdownState?.status === "before_open"
                     ? "bg-white animate-pulse"
-                    : isRsvpClosed || isPast || countdownState?.status === "ended"
+                    : isPast
                     ? "bg-zinc-400"
                     : "bg-white animate-pulse"
                 }`}
@@ -154,14 +154,12 @@ export function EventDetailView({ event }: EventDetailViewProps) {
               <span>
                 {countdownState?.status === "before_open"
                   ? `Opens in ${countdownState.formatted}`
-                  : isRsvpClosed || countdownState?.status === "ended"
-                  ? "RSVP Closed"
                   : isPast
                   ? "Concluded Event"
                   : "Upcoming Event"}
               </span>
             </span>
-            {countdownState?.status === "open_countdown" && !isRsvpClosed && !isPast && (
+            {countdownState?.status === "open_countdown" && !effectiveRsvpClosed && !isPast && (
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-mono font-black uppercase bg-[#FFE600] text-black border-2 border-black shadow-[2.5px_2.5px_0px_0px_#000] tabular-nums">
                 <Clock className="w-3.5 h-3.5" />
                 <span>Closes in {countdownState.formatted}</span>
@@ -175,7 +173,7 @@ export function EventDetailView({ event }: EventDetailViewProps) {
                 <Award className="w-3.5 h-3.5 text-yellow-300" />
                 <span>Certificates Open</span>
               </Link>
-            ) : !isBeforeOpen && (isPast || effectiveRsvpClosed) ? (
+            ) : isPast ? (
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-mono font-black uppercase bg-amber-200 dark:bg-amber-900/60 text-amber-900 dark:text-amber-200 border-2 border-black shadow-[2.5px_2.5px_0px_0px_#000]">
                 <Clock className="w-3.5 h-3.5 text-amber-700 dark:text-amber-300" />
                 <span>Certificates Coming Soon</span>
@@ -476,6 +474,8 @@ export function EventDetailView({ event }: EventDetailViewProps) {
               <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded text-[10px] font-mono font-black uppercase bg-[#FFE600] text-black border-[1.5px] border-black shadow-[1.5px_1.5px_0px_0px_#000] mb-2">
                 {isBeforeOpen
                   ? "RSVP STATUS: COMING SOON"
+                  : effectiveRsvpClosed && !isPast
+                  ? "RSVP STATUS: UPCOMING"
                   : effectiveRsvpClosed
                   ? "RSVP STATUS: CLOSED"
                   : isPast
@@ -483,7 +483,7 @@ export function EventDetailView({ event }: EventDetailViewProps) {
                   : "STATUS: ACTION REQUIRED"}
               </div>
               <h3 className="font-heading text-lg sm:text-2xl font-black text-black dark:text-white uppercase tracking-tight">
-                {isBeforeOpen
+                {isBeforeOpen || (effectiveRsvpClosed && !isPast)
                   ? "Registrations Opening Soon"
                   : effectiveRsvpClosed
                   ? "Event Registrations Closed"
@@ -494,6 +494,8 @@ export function EventDetailView({ event }: EventDetailViewProps) {
               <p className="text-xs sm:text-sm text-zinc-700 dark:text-zinc-300 font-medium mt-1 max-w-xl">
                 {isBeforeOpen
                   ? `Registrations will open on ${new Date(countdownState.targetIso).toLocaleString()}. Come back once the timer finishes to grab your seat.`
+                  : effectiveRsvpClosed && !isPast
+                  ? "This upcoming event is on the schedule. Registrations have not opened yet—check back soon!"
                   : hasCertificate
                   ? "Event has concluded. Attendees who checked in can now verify and download their official Event Certificate."
                   : isPast
@@ -508,6 +510,11 @@ export function EventDetailView({ event }: EventDetailViewProps) {
                   <Clock className="w-4 h-4" />
                   <span>Opens in {countdownState.formatted}</span>
                 </div>
+              ) : effectiveRsvpClosed && !isPast ? (
+                <div className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl border-[2.5px] border-black bg-[#34A853] text-white font-mono font-black text-xs sm:text-sm uppercase tracking-wider shadow-[3px_3px_0px_0px_#000] select-none">
+                  <Clock className="w-4 h-4" />
+                  <span>Upcoming</span>
+                </div>
               ) : effectiveRsvpClosed ? (
                 <>
                   {/* RSVP Closed Button */}
@@ -516,7 +523,7 @@ export function EventDetailView({ event }: EventDetailViewProps) {
                     <span>RSVP Closed</span>
                   </div>
 
-                  {/* Certificate Status Button */}
+                  {/* Certificate Status Button (only for past/concluded events) */}
                   {hasCertificate ? (
                     <Link
                       href={`/certificate?eventId=${event.id}`}
@@ -525,12 +532,12 @@ export function EventDetailView({ event }: EventDetailViewProps) {
                       <Award className="w-4 h-4 text-yellow-300" />
                       <span>Get Your Certificate</span>
                     </Link>
-                  ) : (
+                  ) : isPast ? (
                     <div className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl border-[2.5px] border-black bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 font-mono font-black text-xs sm:text-sm uppercase tracking-wider shadow-[3px_3px_0px_0px_#000] select-none">
                       <Clock className="w-4 h-4 text-amber-600 dark:text-amber-300" />
                       <span>Certificates Coming Soon</span>
                     </div>
-                  )}
+                  ) : null}
                 </>
               ) : !isPast ? (
                 <button
