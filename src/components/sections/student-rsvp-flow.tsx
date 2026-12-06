@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import {
   Calendar,
   Clock,
@@ -22,8 +21,10 @@ import {
   RsvpSubmission,
 } from "@/lib/admin-types";
 import { EventCardBanner } from "@/components/sections/events";
+import { RunDevCompetitionCard } from "@/components/sections/rundev-competition-card";
 import { RunDevTicketCard } from "@/components/sections/rundev-ticket-card";
 import { generateQrMatrix, qrMatrixToSvg } from "@/lib/qr-code";
+import { formatRunDevCountdown } from "@/lib/rundev-competition";
 import type { RunDevTicketLookup } from "@/lib/rundev-types";
 import { CustomSelect } from "@/components/ui/custom-select";
 
@@ -114,36 +115,20 @@ export function StudentRsvpFlow({
     }
   };
 
-  const effectiveStartAt = event.competitionStartAt;
-
   const [countdownNow, setCountdownNow] = useState(() => Date.now());
   useEffect(() => {
-    if (!event.isRunDev || !effectiveStartAt) return;
+    if (!event.isRunDev || (!event.phase1EndAt && !event.phase2EndAt)) return;
     const t = setInterval(() => setCountdownNow(Date.now()), 1000);
     return () => clearInterval(t);
-  }, [event.isRunDev, effectiveStartAt]);
+  }, [event.isRunDev, event.phase1EndAt, event.phase2EndAt]);
 
   const formatRemaining = (iso?: string) => {
     if (!iso) return { text: null as string | null, expired: false };
     const diff = new Date(iso).getTime() - countdownNow;
     if (Number.isNaN(diff)) return { text: null as string | null, expired: false };
     if (diff <= 0) return { text: null as string | null, expired: true };
-    const totalSec = Math.floor(diff / 1000);
-    const d = Math.floor(totalSec / 86400);
-    const h = Math.floor((totalSec % 86400) / 3600);
-    const m = Math.floor((totalSec % 3600) / 60);
-    const s = totalSec % 60;
-    return {
-      text: `${d > 0 ? `${d}d ` : ""}${String(h).padStart(2, "0")}h ${String(m).padStart(2, "0")}m ${String(s).padStart(2, "0")}s`,
-      expired: false,
-    };
+    return { text: formatRunDevCountdown(diff), expired: false };
   };
-
-  const countdownText = useMemo(
-    () => formatRemaining(effectiveStartAt).text,
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [effectiveStartAt, countdownNow]
-  );
 
   const phase1Timer = useMemo(
     () => formatRemaining(event.phase1EndAt),
@@ -470,16 +455,6 @@ export function StudentRsvpFlow({
                 {seatStats.seatsRemaining} / {seatStats.displayCap} seats remaining
               </span>
             )}
-            {event.isRunDev && countdownText && (
-              <span className="px-2.5 py-0.5 rounded-md text-xs font-semibold bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60 tabular-nums">
-                Starts in {countdownText}
-              </span>
-            )}
-            {event.isRunDev && event.competitionLive && !countdownText && (
-              <span className="px-2.5 py-0.5 rounded-md text-xs font-semibold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800">
-                Competition Live
-              </span>
-            )}
           </div>
 
           <h2 className="font-heading text-xl sm:text-2xl font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight">
@@ -514,60 +489,7 @@ export function StudentRsvpFlow({
         </div>
       </div>
 
-      {/* Run Dev Competition Countdown + Open Relay Portal Card (only when scheduled or live) */}
-      {event.isRunDev && (event.competitionLive || Boolean(event.competitionStartAt)) && (() => {
-        const isRelayUnlocked = Boolean(event.competitionLive && !countdownText);
-        return (
-          <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 sm:p-6 shadow-sm space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <h3 className="font-heading text-lg font-semibold text-zinc-900 dark:text-zinc-50">
-                  {isRelayUnlocked
-                    ? "4-Round Relay Contest is Live!"
-                    : "4-Round Relay Contest"}
-                </h3>
-                <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                  {isRelayUnlocked
-                    ? "Verified attendees can enter their Name/Email and Squad Team Code to start the 40-minute relay."
-                    : "The Relay Portal unlocks automatically once the scheduled countdown reaches zero."}
-                </p>
-              </div>
-              {countdownText && (
-                <div className="px-4 py-2 rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/40 text-center shrink-0">
-                  <p className="text-[10px] font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-400">
-                    Starts In
-                  </p>
-                  <p className="font-heading text-lg sm:text-xl font-bold text-amber-900 dark:text-amber-200 tabular-nums">
-                    {countdownText}
-                  </p>
-                </div>
-              )}
-            </div>
-
-            {isRelayUnlocked ? (
-              <Link
-                href={`/events/${event.id}/play`}
-                className="w-full min-h-[46px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-[#1a73e8] hover:bg-[#1557b0] text-white text-sm font-medium transition-colors"
-              >
-                <span>Open Relay Portal</span>
-                <ArrowRight className="w-4 h-4" />
-              </Link>
-            ) : (
-              <button
-                type="button"
-                disabled
-                className="w-full min-h-[46px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-zinc-200 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400 text-sm font-medium cursor-not-allowed"
-              >
-                <span>
-                  {countdownText
-                    ? `Open Relay Portal (Unlocks in ${countdownText})`
-                    : "Open Relay Portal (Locked until Competition Starts)"}
-                </span>
-              </button>
-            )}
-          </div>
-        );
-      })()}
+      {isPreviewMode && event.isRunDev && <RunDevCompetitionCard eventId={event.id} />}
 
       {/* Either Generated QR Pass / Registration Confirmation OR Dynamic RSVP Form */}
       {submittedRsvp ? (

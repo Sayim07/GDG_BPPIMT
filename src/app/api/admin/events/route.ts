@@ -6,6 +6,7 @@ import {
   isValidAppsScriptUrl,
   isValidGoogleSheetUrl,
   readAdminStore,
+  saveRunDevEventSettings,
   syncToGoogleSheet,
   updateAdminConfig,
   upsertCustomEventAsync,
@@ -124,6 +125,60 @@ export async function POST(request: Request) {
     return NextResponse.json({ success: false, message: "eventId is required" }, { status: 400 });
   }
 
+  if (body.action === "toggleCompetition" || body.action === "updateSchedules") {
+    const changes: Parameters<typeof saveRunDevEventSettings>[1] = {};
+    if (body.action === "toggleCompetition") {
+      if (typeof body.competitionLive !== "boolean") {
+        return NextResponse.json(
+          { success: false, message: "A competition status is required." },
+          { status: 400 }
+        );
+      }
+      changes.competitionLive = body.competitionLive;
+      changes.rsvpClosed = body.competitionLive;
+      changes.rsvpEnabled = !body.competitionLive;
+    } else {
+      for (const field of ["phase1EndAt", "phase2EndAt", "competitionStartAt"] as const) {
+        if (!(field in body)) continue;
+        const value = body[field];
+        const input = typeof value === "string" ? value.trim() : null;
+        if (input === null || (input && !Number.isFinite(Date.parse(input)))) {
+          return NextResponse.json(
+            { success: false, message: "Enter a valid date and time for the schedule." },
+            { status: 400 }
+          );
+        }
+        changes[field] = input ? new Date(input).toISOString() : "";
+      }
+      if (Object.keys(changes).length === 0) {
+        return NextResponse.json(
+          { success: false, message: "No schedule changes were provided." },
+          { status: 400 }
+        );
+      }
+    }
+
+    if (!process.env.MONGODB_URI) {
+      return NextResponse.json(
+        { success: false, message: "A database connection is required to save Run Dev settings." },
+        { status: 503 }
+      );
+    }
+    try {
+      const event = await saveRunDevEventSettings(eventId, changes);
+      if (!event) {
+        return NextResponse.json({ success: false, message: "Run Dev event not found." }, { status: 404 });
+      }
+      return NextResponse.json({ success: true, event });
+    } catch (error) {
+      console.error("Failed to save Run Dev competition settings", error);
+      return NextResponse.json(
+        { success: false, message: "Could not save competition settings. Try again." },
+        { status: 503 }
+      );
+    }
+  }
+
   const { base, isCustom } = await resolveEventBase(eventId);
   if (!base) {
     return NextResponse.json({ success: false, message: "Event not found" }, { status: 404 });
@@ -177,40 +232,6 @@ export async function POST(request: Request) {
     const updated: AdminEvent = {
       ...base,
       rsvpPhase,
-      isCustom,
-    };
-    const events = await upsertCustomEventAsync(updated);
-    return NextResponse.json({ success: true, event: updated, events });
-  }
-
-  if (body.action === "toggleCompetition") {
-    const competitionLive = Boolean(body.competitionLive);
-    const competitionStartAt =
-      typeof body.competitionStartAt === "string" && body.competitionStartAt.trim()
-        ? body.competitionStartAt.trim()
-        : undefined;
-    const updated: AdminEvent = {
-      ...base,
-      competitionLive,
-      competitionStartAt,
-      rsvpClosed: competitionLive ? true : false,
-      rsvpEnabled: competitionLive ? false : true,
-      isCustom,
-    };
-    const events = await upsertCustomEventAsync(updated);
-    return NextResponse.json({ success: true, event: updated, events });
-  }
-
-  if (body.action === "updateSchedules") {
-    const cleanIso = (v: unknown) =>
-      typeof v === "string" && v.trim() ? v.trim() : undefined;
-
-    const updated: AdminEvent = {
-      ...base,
-      phase1EndAt: "phase1EndAt" in body ? cleanIso(body.phase1EndAt) : base.phase1EndAt,
-      phase2EndAt: "phase2EndAt" in body ? cleanIso(body.phase2EndAt) : base.phase2EndAt,
-      competitionStartAt:
-        "competitionStartAt" in body ? cleanIso(body.competitionStartAt) : base.competitionStartAt,
       isCustom,
     };
     const events = await upsertCustomEventAsync(updated);

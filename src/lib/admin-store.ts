@@ -221,6 +221,52 @@ function mergeEventRecord(
   return merged as unknown as AdminEvent;
 }
 
+function getRunDevSettings(event?: AdminEvent) {
+  return {
+    competitionLive: event?.competitionLive,
+    competitionStartAt: event?.competitionStartAt ?? undefined,
+    phase1EndAt: event?.phase1EndAt ?? undefined,
+    phase2EndAt: event?.phase2EndAt ?? undefined,
+    relayConfig: event?.relayConfig ?? undefined,
+  };
+}
+
+export async function getPersistedRunDevEvent(eventId: string): Promise<AdminEvent | undefined> {
+  const db = await getDb();
+  const stored = await db
+    .collection<AdminEvent>("events")
+    .findOne({ id: eventId }, { projection: { _id: 0 } });
+  const event = stored
+    ? { ...mergeEventRecord(undefined, stored), ...getRunDevSettings(stored) }
+    : ALL_EVENTS.find((e) => e.id === eventId);
+  return event?.isRunDev ? event : undefined;
+}
+
+type RunDevEventChanges = Pick<
+  AdminEvent,
+  "competitionLive" | "competitionStartAt" | "phase1EndAt" | "phase2EndAt" | "rsvpClosed" | "rsvpEnabled"
+>;
+
+export async function saveRunDevEventSettings(
+  eventId: string,
+  changes: RunDevEventChanges
+): Promise<AdminEvent | null> {
+  const staticEvent = ALL_EVENTS.find((event) => event.id === eventId && event.isRunDev);
+  const initial: AdminEvent | undefined = staticEvent && { ...staticEvent, isCustom: false };
+  if (initial) {
+    for (const field of Object.keys(changes) as (keyof RunDevEventChanges)[]) {
+      delete initial[field];
+    }
+  }
+
+  const db = await getDb();
+  return db.collection<AdminEvent>("events").findOneAndUpdate(
+    initial ? { id: eventId } : { id: eventId, isRunDev: true },
+    initial ? { $set: changes, $setOnInsert: initial } : { $set: changes },
+    { upsert: Boolean(initial), returnDocument: "after", projection: { _id: 0 } }
+  );
+}
+
 export async function getMergedCustomEvents(): Promise<AdminEvent[]> {
   const store = readAdminStore();
   const map = new Map<string, AdminEvent>();
@@ -228,6 +274,7 @@ export async function getMergedCustomEvents(): Promise<AdminEvent[]> {
     if (e && e.id) map.set(e.id, mergeEventRecord(undefined, e));
   }
 
+  let persistedById: Map<string, AdminEvent> | undefined;
   if (process.env.MONGODB_URI) {
     try {
       const db = await getDb();
@@ -235,8 +282,11 @@ export async function getMergedCustomEvents(): Promise<AdminEvent[]> {
         .collection<AdminEvent>("events")
         .find({}, { projection: { _id: 0 } })
         .toArray();
+      persistedById = new Map();
       for (const e of mongoEvents) {
-        if (e && e.id) map.set(e.id, mergeEventRecord(map.get(e.id), e));
+        if (!e?.id) continue;
+        persistedById.set(e.id, e);
+        map.set(e.id, mergeEventRecord(map.get(e.id), e));
       }
     } catch {
       // Fallback to local/sheet store if MongoDB is temporarily unreachable
@@ -247,10 +297,22 @@ export async function getMergedCustomEvents(): Promise<AdminEvent[]> {
   for (const e of sheetEvents) {
     if (e && e.id) map.set(e.id, mergeEventRecord(map.get(e.id), e));
   }
-  return Array.from(map.values()).map((e) => ({
-    ...e,
-    status: getEventEffectiveStatus(e),
-  }));
+  return Array.from(map.values(), (e) => {
+    // A sheet snapshot must not override the settings used by the relay API.
+    const staticEvent = ALL_EVENTS.find((event) => event.id === e.id);
+    const source: AdminEvent | undefined = persistedById?.get(e.id) ?? staticEvent;
+    const isRunDev = source?.isRunDev ?? staticEvent?.isRunDev ?? e.isRunDev;
+    if (persistedById && isRunDev) {
+      e = {
+        ...e,
+        isRunDev,
+        ...getRunDevSettings(source),
+        rsvpClosed: source?.rsvpClosed ?? e.rsvpClosed,
+        rsvpEnabled: source?.rsvpEnabled ?? e.rsvpEnabled,
+      };
+    }
+    return { ...e, status: getEventEffectiveStatus(e) };
+  });
 }
 
 /**

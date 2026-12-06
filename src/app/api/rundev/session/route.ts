@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
-import { ALL_EVENTS } from "@/data/all-events";
-import { readAdminStore } from "@/lib/admin-store";
-import { RelayConfig } from "@/lib/admin-types";
+import { getPersistedRunDevEvent } from "@/lib/admin-store";
+import type { RelayConfig } from "@/lib/admin-types";
 import { getDb } from "@/lib/mongodb";
+import { getRunDevStartState, type RunDevCompetitionSnapshot } from "@/lib/rundev-competition";
 import {
   DEFAULT_RELAY_CONFIG,
   getPublicQuizQuestions,
@@ -10,10 +10,8 @@ import {
 } from "@/lib/rundev-quiz";
 import { RunDevSession, RunDevSquad } from "@/lib/rundev-types";
 
-function getEventRelayConfig(eventId: string): RelayConfig {
-  const store = readAdminStore();
-  const ev = store.events.find((e) => e.id === eventId);
-  return ev?.relayConfig || DEFAULT_RELAY_CONFIG;
+function getSessionExpiry(session: RunDevSession, relayConfig: RelayConfig): number {
+  return Date.parse(session.startedAt) + (relayConfig.durationMinutes || 40) * 60_000;
 }
 
 function isValidDesignUrl(raw: string): boolean {
@@ -61,6 +59,27 @@ export async function GET(request: Request) {
   const eventId = searchParams.get("eventId")?.trim();
   const teamCode = searchParams.get("teamCode")?.trim().toUpperCase();
 
+  if (eventId && searchParams.get("status") === "1") {
+    try {
+      const event = await getPersistedRunDevEvent(eventId);
+      if (!event) {
+        return NextResponse.json({ success: false, message: "Run Dev event not found." }, { status: 404 });
+      }
+      const snapshot: RunDevCompetitionSnapshot = {
+        competitionLive: Boolean(event.competitionLive),
+        competitionStartAt: event.competitionStartAt,
+        serverNow: Date.now(),
+      };
+      return NextResponse.json(
+        { success: true, ...snapshot },
+        { headers: { "Cache-Control": "no-store" } }
+      );
+    } catch (error) {
+      console.error("Failed to read Run Dev competition status", error);
+      return NextResponse.json({ success: false, message: "Relay status is unavailable." }, { status: 503 });
+    }
+  }
+
   if (!eventId || !teamCode) {
     return NextResponse.json(
       { success: false, message: "eventId and teamCode are required." },
@@ -77,10 +96,8 @@ export async function GET(request: Request) {
     return NextResponse.json({ success: false, message: "Session not started." }, { status: 404 });
   }
 
-  const relayConfig = getEventRelayConfig(eventId);
-  const durationMs = (relayConfig.durationMinutes || 40) * 60 * 1000;
-  const startedMs = new Date(session.startedAt).getTime();
-  const expiresAt = startedMs + durationMs;
+  const relayConfig = (await getPersistedRunDevEvent(eventId))?.relayConfig ?? DEFAULT_RELAY_CONFIG;
+  const expiresAt = getSessionExpiry(session, relayConfig);
 
   return NextResponse.json({
     success: true,
@@ -117,24 +134,18 @@ export async function POST(request: Request) {
   const sessionsCol = db.collection<RunDevSession>("rundev_sessions");
 
   if (action === "start") {
-    const store = readAdminStore();
-    const ev =
-      store.events.find((e) => e.id === eventId) ||
-      ALL_EVENTS.find((e) => e.id === eventId);
-    if (ev && ev.isRunDev) {
-      const scheduledInFuture =
-        ev.competitionStartAt && Date.now() < new Date(ev.competitionStartAt).getTime();
-      if (!ev.competitionLive || scheduledInFuture) {
-        return NextResponse.json(
-          {
-            success: false,
-            message: scheduledInFuture
-              ? "Competition countdown is still running. Wait until the scheduled start time."
-              : "Competition has not started yet. Wait for the organizer to start the relay.",
-          },
-          { status: 403 }
-        );
-      }
+    const event = await getPersistedRunDevEvent(eventId);
+    if (!event) {
+      return NextResponse.json({ success: false, message: "Run Dev event not found." }, { status: 404 });
+    }
+    const state = getRunDevStartState(event, Date.now());
+    if (state.phase !== "live") {
+      const message = state.phase === "scheduled"
+        ? "Competition countdown is still running. Wait until the scheduled start time."
+        : state.phase === "invalid"
+          ? "The scheduled start is invalid. Ask the organizer to correct it."
+          : "Competition has not started yet. Wait for the organizer to start the relay.";
+      return NextResponse.json({ success: false, message }, { status: 403 });
     }
 
     const squad = await squadsCol.findOne({ eventId, teamCode }, { projection: { _id: 0 } });
@@ -172,9 +183,8 @@ export async function POST(request: Request) {
       activeSession = existing;
     }
 
-    const relayConfig = getEventRelayConfig(eventId);
-    const durationMs = (relayConfig.durationMinutes || 40) * 60 * 1000;
-    const expiresAt = new Date(activeSession.startedAt).getTime() + durationMs;
+    const relayConfig = event.relayConfig ?? DEFAULT_RELAY_CONFIG;
+    const expiresAt = getSessionExpiry(activeSession, relayConfig);
     return NextResponse.json({
       success: true,
       squad,
@@ -204,10 +214,9 @@ export async function POST(request: Request) {
       });
     }
 
-    const relayConfig = getEventRelayConfig(eventId);
-    const durationMs = (relayConfig.durationMinutes || 40) * 60 * 1000;
+    const relayConfig = (await getPersistedRunDevEvent(eventId))?.relayConfig ?? DEFAULT_RELAY_CONFIG;
     const nowMs = Date.now();
-    const expiresAt = new Date(session.startedAt).getTime() + durationMs;
+    const expiresAt = getSessionExpiry(session, relayConfig);
     if (nowMs > expiresAt) {
       return NextResponse.json(
         {

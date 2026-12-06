@@ -31,6 +31,12 @@ For more information, visit our website or follow us on [social media](https://g
 - Each participant has a separate **Ticket ID** (`GDG-RSVP-...`). The organizer scans its QR for individual check-in, or enters that ID manually.
 - **Generate Squads** groups only unassigned registrations and keeps existing Team IDs. If you saved an older ticket image, download a fresh copy for the updated QR.
 
+## Run Dev relay start
+
+- **Start now:** Leave **Session Starts** blank (or clear it), then click **Start Competition**.
+- **Schedule a start:** Set **Session Starts** in the organizer's device time zone, click **Save**, then click **Enable Scheduled Start**. The countdown is visible on the event page and in the relay portal. Saving a time without enabling the start does not open the relay.
+- Checked-in squads use their Team Code to start their own 40-minute timer. Re-entering the code resumes the same timer.
+
 ## 📌 Links
 
 * 🌐 **Website**: [https://gdgbppimt.vercel.app/](https://gdgbppimt.vercel.app/)

@@ -21,6 +21,8 @@ import {
 } from "lucide-react";
 import { GridBackground } from "@/components/ui/grid-background";
 import { generateQrMatrix, qrMatrixToSvg } from "@/lib/qr-code";
+import { formatRunDevCountdown } from "@/lib/rundev-competition";
+import { useRunDevCompetition } from "@/lib/use-rundev-competition";
 import {
   RunDevQuizQuestionPublic,
   RunDevSession,
@@ -56,6 +58,7 @@ export default function RunDevPlayPage({
   const [session, setSession] = useState<RunDevSession | null>(null);
   const [expiresAt, setExpiresAt] = useState<number | null>(null);
   const [quizQuestions, setQuizQuestions] = useState<RunDevQuizQuestionPublic[]>([]);
+  const { state: competition, statusUnavailable } = useRunDevCompetition(eventId, !session);
 
   // Round inputs
   const [round1Url, setRound1Url] = useState("");
@@ -229,9 +232,31 @@ export default function RunDevPlayPage({
               </p>
             </div>
 
+            <div className="flex flex-wrap items-baseline gap-x-2 text-sm text-text-secondary">
+              <span role="status">
+                {statusUnavailable
+                  ? "Could not check relay status. Retrying..."
+                  : competition?.phase === "scheduled"
+                    ? "Competition starts in"
+                    : competition?.phase === "live"
+                      ? "Competition is live."
+                      : competition?.phase === "invalid"
+                        ? "The organizer needs to correct the scheduled start time."
+                        : competition
+                          ? "Waiting for the organizer to start the relay."
+                          : "Checking relay status..."}
+              </span>
+              {!statusUnavailable && competition?.phase === "scheduled" && (
+                <span role="timer" className="font-semibold text-text-primary tabular-nums">
+                  {formatRunDevCountdown(competition.remainingMs)}
+                </span>
+              )}
+            </div>
+
             <form onSubmit={handleStart} className="flex flex-col sm:flex-row gap-3">
               <input
                 type="text"
+                aria-label="Team Code"
                 value={teamCodeInput}
                 onChange={(e) => setTeamCodeInput(e.target.value.toUpperCase())}
                 placeholder="Team Code (e.g. RUN-4A9B)"
@@ -239,8 +264,8 @@ export default function RunDevPlayPage({
               />
               <button
                 type="submit"
-                disabled={starting}
-                className="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-lg bg-[#1a73e8] hover:bg-[#1557b0] text-white text-sm font-medium transition-colors cursor-pointer disabled:opacity-60"
+                disabled={starting || statusUnavailable || competition?.phase !== "live"}
+                className="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-lg bg-[#1a73e8] hover:bg-[#1557b0] text-white text-sm font-medium transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
               >
                 {starting ? (
                   <Loader2 className="w-4 h-4 animate-spin" />

@@ -21,6 +21,7 @@ import {
 import { DetailedEvent, DIRECT_EVENT_RSVP_URL } from "@/data/all-events";
 import { AdminEvent } from "@/lib/admin-types";
 import { EventCardBanner } from "@/components/sections/events";
+import { RunDevCompetitionCard } from "@/components/sections/rundev-competition-card";
 import { StudentRsvpFlow } from "@/components/sections/student-rsvp-flow";
 import { GridBackground } from "@/components/ui/grid-background";
 
@@ -381,6 +382,8 @@ export function EventDetailView({ event }: EventDetailViewProps) {
           </div>
         </section>
 
+        {event.isRunDev && <RunDevCompetitionCard eventId={event.id} />}
+
         {/* Bottom RSVP & Certificate Action Box */}
         <div className="pt-2">
           <div className="p-5 sm:p-8 rounded-2xl border-[2.5px] border-black dark:border-white/90 bg-[#E8F0FE] dark:bg-[#1a2538] shadow-[6px_6px_0px_0px_#000] dark:shadow-[6px_6px_0px_0px_rgba(255,255,255,0.85)] flex flex-col md:flex-row items-start md:items-center justify-between gap-5">
@@ -411,15 +414,6 @@ export function EventDetailView({ event }: EventDetailViewProps) {
             <div className="w-full md:w-auto flex flex-col sm:flex-row items-stretch sm:items-center gap-3 flex-shrink-0">
               {isRsvpClosed ? (
                 <>
-                  {event.isRunDev && (event.competitionLive || event.competitionStartAt) && (
-                    <Link
-                      href={`/events/${event.id}/play`}
-                      className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl border-[2.5px] border-black bg-[#1a73e8] hover:bg-[#1557b0] text-white font-mono font-black text-xs sm:text-sm uppercase tracking-wider shadow-[3px_3px_0px_0px_#000] transition-colors"
-                    >
-                      <span>Open Relay Portal</span>
-                      <ArrowUpRight className="w-4 h-4" />
-                    </Link>
-                  )}
                   {/* RSVP Closed Button */}
                   <div className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl border-[2.5px] border-black bg-zinc-200 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 font-mono font-black text-xs sm:text-sm uppercase tracking-wider shadow-[3px_3px_0px_0px_#000] cursor-not-allowed select-none">
                     <XCircle className="w-4 h-4 text-zinc-500" />

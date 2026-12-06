@@ -58,6 +58,10 @@ interface AdminUser {
 
 type AdminTab = "events" | "preview" | "scanner" | "sheets" | "rundev";
 type EventFilter = "all" | "upcoming" | "past";
+type RunDevScheduleField = "phase1EndAt" | "phase2EndAt" | "competitionStartAt";
+type RunDevSettingsChange =
+  | { action: "toggleCompetition"; competitionLive: boolean }
+  | ({ action: "updateSchedules" } & Partial<Record<RunDevScheduleField, string>>);
 
 interface BarcodeDetectorLike {
   detect: (source: ImageBitmapSource) => Promise<Array<{ rawValue?: string }>>;
@@ -126,6 +130,10 @@ export function AdminClient() {
   const [eventFilter, setEventFilter] = useState<EventFilter>("all");
   const [togglingRsvpId, setTogglingRsvpId] = useState<string | null>(null);
   const [togglingCertId, setTogglingCertId] = useState<string | null>(null);
+  const [scheduleDrafts, setScheduleDrafts] = useState<Record<string, Partial<Record<RunDevScheduleField, string>>>>({});
+  const [relaySave, setRelaySave] = useState<
+    { eventId: string; pending: true } | { eventId: string; pending: false; message: string } | null
+  >(null);
   const [rsvps, setRsvps] = useState<RsvpSubmission[]>([]);
   const [config, setConfig] = useState<AdminConfig>({
     appsScriptUrl: "",
@@ -419,78 +427,70 @@ export function AdminClient() {
     }
   };
 
-  const handleToggleCompetition = async (
-    ev: AdminEvent,
-    nextLive: boolean,
-    startAt?: string
-  ) => {
-    setEvents((prev) =>
-      prev.map((item) =>
-        item.id === ev.id
-          ? {
-              ...item,
-              competitionLive: nextLive,
-              competitionStartAt: startAt,
-              rsvpClosed: nextLive ? true : false,
-              rsvpEnabled: nextLive ? false : true,
-            }
-          : item
-      )
-    );
+  const handleSaveRunDevSettings = async (eventId: string, change: RunDevSettingsChange) => {
+    if (relaySave?.pending) return false;
+    setRelaySave({ eventId, pending: true });
     try {
-      await fetch("/api/admin/events", {
+      const res = await fetch("/api/admin/events", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "toggleCompetition",
-          eventId: ev.id,
-          competitionLive: nextLive,
-          competitionStartAt: startAt,
-        }),
+        body: JSON.stringify({ eventId, ...change }),
       });
-    } catch {
+      const data: { success: true; event: AdminEvent } | { success: false; message?: string } = await res.json();
+      if (!res.ok || !data.success) {
+        setRelaySave({
+          eventId,
+          pending: false,
+          message: (!data.success && data.message) || "Could not save relay settings. Try again.",
+        });
+        return false;
+      }
+      const saved = data.event;
       setEvents((prev) =>
         prev.map((item) =>
-          item.id === ev.id
+          item.id === eventId
             ? {
                 ...item,
-                competitionLive: ev.competitionLive,
-                competitionStartAt: ev.competitionStartAt,
+                competitionLive: saved.competitionLive,
+                competitionStartAt: saved.competitionStartAt,
+                phase1EndAt: saved.phase1EndAt,
+                phase2EndAt: saved.phase2EndAt,
+                rsvpClosed: saved.rsvpClosed,
+                rsvpEnabled: saved.rsvpEnabled,
               }
             : item
         )
       );
+      setRelaySave(null);
+      return true;
+    } catch {
+      setRelaySave({ eventId, pending: false, message: "Could not save relay settings. Try again." });
+      return false;
     }
+  };
+
+  const setScheduleDraft = (eventId: string, field: RunDevScheduleField, value: string | undefined) => {
+    setScheduleDrafts((prev) => ({
+      ...prev,
+      [eventId]: { ...prev[eventId], [field]: value },
+    }));
   };
 
   const handleUpdateSchedule = async (
     ev: AdminEvent,
-    field: "phase1EndAt" | "phase2EndAt" | "competitionStartAt",
-    isoVal: string | undefined
+    field: RunDevScheduleField,
+    value: string
   ) => {
-    setEvents((prev) =>
-      prev.map((item) =>
-        item.id === ev.id ? { ...item, [field]: isoVal } : item
-      )
-    );
-    try {
-      await fetch("/api/admin/events", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "updateSchedules",
-          eventId: ev.id,
-          [field]: isoVal || "",
-        }),
-      });
-    } catch {
-      // revert on error
-      setEvents((prev) =>
-        prev.map((item) =>
-          item.id === ev.id ? { ...item, [field]: ev[field] } : item
-        )
-      );
+    const timestamp = value ? new Date(value).getTime() : null;
+    if (timestamp !== null && !Number.isFinite(timestamp)) {
+      setRelaySave({ eventId: ev.id, pending: false, message: "Enter a valid date and time." });
+      return;
     }
+    const saved = await handleSaveRunDevSettings(ev.id, {
+      action: "updateSchedules",
+      [field]: timestamp === null ? "" : new Date(timestamp).toISOString(),
+    });
+    if (saved) setScheduleDraft(ev.id, field, undefined);
   };
 
   const openCreateEvent = () => {
@@ -1003,6 +1003,13 @@ export function AdminClient() {
   const renderEventCard = (ev: AdminEvent) => {
     const isOpen = !ev.rsvpClosed;
     const isToggling = togglingRsvpId === ev.id;
+    const savingRelay = relaySave?.pending === true;
+    const relaySaveError = relaySave?.eventId === ev.id && !relaySave.pending ? relaySave.message : null;
+    const scheduleDraft = scheduleDrafts[ev.id];
+    const startTimeEdited = scheduleDraft?.competitionStartAt !== undefined;
+    const competitionLabel = ev.competitionStartAt
+      ? ev.competitionLive ? "Scheduled Start Enabled" : "Enable Scheduled Start"
+      : ev.competitionLive ? "Competition Live" : "Start Competition";
     const certOpen = Boolean(ev.certificateAvailable);
     const isTogglingCert = togglingCertId === ev.id;
     const certStat = certStats.byEvent.find(
@@ -1132,14 +1139,17 @@ export function AdminClient() {
           {ev.isRunDev && (
             <button
               type="button"
-              onClick={() => handleToggleCompetition(ev, !ev.competitionLive, ev.competitionStartAt)}
-              className={`min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border-[1.5px] text-xs font-medium transition-colors cursor-pointer ${
+              disabled={savingRelay || (!ev.competitionLive && startTimeEdited)}
+              aria-pressed={Boolean(ev.competitionLive)}
+              aria-describedby={`relay-schedule-help-${ev.id}`}
+              onClick={() => void handleSaveRunDevSettings(ev.id, { action: "toggleCompetition", competitionLive: !ev.competitionLive })}
+              className={`min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border-[1.5px] text-xs font-medium transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
                 ev.competitionLive
                   ? "border-emerald-400 bg-emerald-600 text-white"
                   : "border-[#1a73e8] bg-[#1a73e8] text-white hover:bg-[#1557b0]"
               }`}
             >
-              <span>{ev.competitionLive ? "Competition Live" : "Start Competition"}</span>
+              <span>{savingRelay && relaySave.eventId === ev.id ? "Saving Relay Settings..." : competitionLabel}</span>
             </button>
           )}
 
@@ -1173,25 +1183,40 @@ export function AdminClient() {
                 const pad = (n: number) => String(n).padStart(2, "0");
                 return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
               })();
+              const draft = scheduleDraft?.[field];
               return (
                 <div key={field} className="flex flex-wrap items-center gap-2">
                   <span className="w-32 text-zinc-500 font-medium">{label}:</span>
                   <input
                     type="datetime-local"
-                    value={localVal}
+                    aria-label={label}
+                    aria-describedby={field === "competitionStartAt" ? `relay-schedule-help-${ev.id}` : undefined}
+                    value={draft ?? localVal}
+                    disabled={savingRelay}
                     onChange={(e) => {
-                      const val = e.target.value;
-                      if (val) {
-                        void handleUpdateSchedule(ev, field, new Date(val).toISOString());
-                      }
+                      const value = e.currentTarget.value;
+                      setScheduleDraft(ev.id, field, value === localVal ? undefined : value);
                     }}
-                    className="px-2.5 py-1 rounded-lg border border-zinc-800/20 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs"
+                    className="px-2.5 py-1 rounded-lg border border-zinc-800/20 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs disabled:opacity-60"
                   />
-                  {rawVal && (
+                  {draft && (
                     <button
                       type="button"
-                      onClick={() => void handleUpdateSchedule(ev, field, undefined)}
-                      className="text-[11px] text-rose-600 hover:underline cursor-pointer"
+                      disabled={savingRelay}
+                      aria-label={`Save ${label}`}
+                      onClick={() => void handleUpdateSchedule(ev, field, draft)}
+                      className={`${RETRO_BTN_SECONDARY} min-h-[32px] px-2.5 text-xs font-medium disabled:opacity-60`}
+                    >
+                      Save
+                    </button>
+                  )}
+                  {(rawVal || draft) && (
+                    <button
+                      type="button"
+                      disabled={savingRelay}
+                      aria-label={`Clear ${label}`}
+                      onClick={() => void handleUpdateSchedule(ev, field, "")}
+                      className="text-xs text-rose-700 dark:text-rose-400 hover:underline cursor-pointer disabled:opacity-60"
                     >
                       Clear
                     </button>
@@ -1199,6 +1224,14 @@ export function AdminClient() {
                 </div>
               );
             })}
+            <p id={`relay-schedule-help-${ev.id}`} className="text-zinc-600 dark:text-zinc-400">
+              {startTimeEdited
+                ? "Save or clear the edited start time before enabling the relay."
+                : "Times use this device's time zone. Leave Session Starts blank to start immediately."}
+            </p>
+            {relaySaveError && (
+              <p role="alert" className="text-rose-700 dark:text-rose-400">{relaySaveError}</p>
+            )}
           </div>
         )}
       </div>
