@@ -46,6 +46,7 @@ import {
 import { DEFAULT_RELAY_CONFIG } from "@/lib/rundev-quiz";
 import { StudentRsvpFlow } from "@/components/sections/student-rsvp-flow";
 import { RunDevAdminPanel } from "@/components/admin/rundev-admin-panel";
+import { CustomSelect } from "@/components/ui/custom-select";
 
 interface AdminUser {
   id: string;
@@ -1648,22 +1649,25 @@ export function AdminClient() {
                         <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
                           Fallback banner style
                         </label>
-                        <select
+                        <CustomSelect
+                          variant="retro"
+                          label="Fallback banner style"
                           value={editingEvent.bannerStyle || "featured"}
-                          onChange={(e) =>
+                          onChange={(nextVal) =>
                             setEditingEvent({
                               ...editingEvent,
-                              bannerStyle: e.target.value as AdminEvent["bannerStyle"],
+                              bannerStyle: nextVal as AdminEvent["bannerStyle"],
                             })
                           }
-                          className={`${RETRO_INPUT} w-full min-h-[42px] px-3 py-2 text-sm`}
-                        >
-                          <option value="featured">GDG Featured (Build. Learn. Connect.)</option>
-                          <option value="genai">GenAI Study Jams</option>
-                          <option value="techsprint">TechSprint Dark</option>
-                          <option value="techfest">TechFest</option>
-                          <option value="design">Design Workshop</option>
-                        </select>
+                          className="min-h-[42px] px-3 py-2 text-sm"
+                          options={[
+                            { value: "featured", label: "GDG Featured (Build. Learn. Connect.)" },
+                            { value: "genai", label: "GenAI Study Jams" },
+                            { value: "techsprint", label: "TechSprint Dark" },
+                            { value: "techfest", label: "TechFest" },
+                            { value: "design", label: "Design Workshop" },
+                          ]}
+                        />
                       </div>
 
                       {/* Registration On/Off & Status Toggles */}
@@ -1770,23 +1774,26 @@ export function AdminClient() {
                         <label className="block text-[11px] font-medium text-zinc-600 dark:text-zinc-400 mb-1">
                           Registration Mode
                         </label>
-                        <select
+                        <CustomSelect
+                          variant="retro"
+                          label="Registration Mode"
                           value={editingEvent.rsvpPhase || ""}
-                          onChange={(e) =>
+                          onChange={(nextVal) =>
                             setEditingEvent({
                               ...editingEvent,
                               rsvpPhase:
-                                e.target.value === "registration" || e.target.value === "rsvp_open"
-                                  ? e.target.value
+                                nextVal === "registration" || nextVal === "rsvp_open"
+                                  ? nextVal
                                   : undefined,
                             })
                           }
-                          className={`${RETRO_INPUT} w-full px-3 py-1.5 text-xs`}
-                        >
-                          <option value="">Instant QR Pass (Default)</option>
-                          <option value="registration">Phase A: Registration Only</option>
-                          <option value="rsvp_open">Phase B: RSVP + Squad QR Open</option>
-                        </select>
+                          className="min-h-[36px] px-3 py-1.5 text-xs"
+                          options={[
+                            { value: "", label: "Instant QR Pass (Default)" },
+                            { value: "registration", label: "Phase A: Registration Only" },
+                            { value: "rsvp_open", label: "Phase B: RSVP + Squad QR Open" },
+                          ]}
+                        />
                       </div>
                       <label className="flex items-center gap-2 text-xs font-medium text-zinc-700 dark:text-zinc-300 cursor-pointer pb-1.5">
                         <input
@@ -2125,23 +2132,28 @@ export function AdminClient() {
                               placeholder="Field label"
                               className={`${RETRO_INPUT} sm:col-span-5 min-h-[38px] px-3 py-1.5 text-xs font-medium`}
                             />
-                            <select
-                              value={field.type}
-                              onChange={(e) =>
-                                handleUpdateRsvpField(idx, {
-                                  type: e.target.value as RsvpFieldType,
-                                })
-                              }
-                              className={`${RETRO_INPUT} sm:col-span-3 min-h-[38px] px-2.5 py-1.5 text-xs`}
-                            >
-                              <option value="text">Short text</option>
-                              <option value="email">Email</option>
-                              <option value="tel">Phone / WhatsApp</option>
-                              <option value="number">Number</option>
-                              <option value="select">Dropdown</option>
-                              <option value="textarea">Long answer</option>
-                              <option value="checkbox">Checkbox</option>
-                            </select>
+                            <div className="sm:col-span-3">
+                              <CustomSelect
+                                variant="retro"
+                                label="Field type"
+                                value={field.type}
+                                onChange={(nextVal) =>
+                                  handleUpdateRsvpField(idx, {
+                                    type: nextVal as RsvpFieldType,
+                                  })
+                                }
+                                className="min-h-[38px] px-2.5 py-1.5 text-xs"
+                                options={[
+                                  { value: "text", label: "Short text" },
+                                  { value: "email", label: "Email" },
+                                  { value: "tel", label: "Phone / WhatsApp" },
+                                  { value: "number", label: "Number" },
+                                  { value: "select", label: "Dropdown" },
+                                  { value: "textarea", label: "Long answer" },
+                                  { value: "checkbox", label: "Checkbox" },
+                                ]}
+                              />
+                            </div>
                             <label className="sm:col-span-2 inline-flex items-center gap-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-300 cursor-pointer">
                               <input
                                 type="checkbox"
@@ -2244,17 +2256,19 @@ export function AdminClient() {
                     Fill out the form, get the QR pass, and delete test entries in 1 click.
                   </p>
                 </div>
-                <select
-                  value={previewEvent.id}
-                  onChange={(e) => setPreviewEventId(e.target.value)}
-                  className={`${RETRO_INPUT} min-h-[40px] px-3 py-2 text-xs sm:text-sm font-medium`}
-                >
-                  {events.map((ev) => (
-                    <option key={ev.id} value={ev.id}>
-                      {ev.title}
-                    </option>
-                  ))}
-                </select>
+                <div className="w-full sm:w-auto sm:min-w-[240px]">
+                  <CustomSelect
+                    variant="retro"
+                    label="Select event to preview"
+                    value={previewEvent.id}
+                    onChange={(nextVal) => setPreviewEventId(nextVal)}
+                    className="min-h-[40px] px-3 py-2 text-xs sm:text-sm font-medium"
+                    options={events.map((ev) => ({
+                      value: ev.id,
+                      label: ev.title,
+                    }))}
+                  />
+                </div>
               </div>
 
               <StudentRsvpFlow
@@ -2285,18 +2299,22 @@ export function AdminClient() {
                       Point your phone camera at a student&apos;s QR pass to mark attendance.
                     </p>
                   </div>
-                  <select
-                    value={scanEventFilter}
-                    onChange={(e) => setScanEventFilter(e.target.value)}
-                    className={`${RETRO_INPUT} min-h-[40px] px-3 py-2 text-xs font-medium`}
-                  >
-                    <option value="">All events</option>
-                    {events.map((ev) => (
-                      <option key={ev.id} value={ev.id}>
-                        {ev.title}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="w-full sm:w-auto sm:min-w-[200px]">
+                    <CustomSelect
+                      variant="retro"
+                      label="Filter scanner by event"
+                      value={scanEventFilter}
+                      onChange={(nextVal) => setScanEventFilter(nextVal)}
+                      className="min-h-[40px] px-3 py-2 text-xs font-medium"
+                      options={[
+                        { value: "", label: "All events" },
+                        ...events.map((ev) => ({
+                          value: ev.id,
+                          label: ev.title,
+                        })),
+                      ]}
+                    />
+                  </div>
                 </div>
 
                 {/* Camera Viewfinder */}
@@ -2547,30 +2565,39 @@ export function AdminClient() {
                       className={`${RETRO_INPUT} w-full min-h-[40px] pl-9 pr-3 py-2 text-xs sm:text-sm`}
                     />
                   </div>
-                  <select
-                    value={rosterEventFilter}
-                    onChange={(e) => setRosterEventFilter(e.target.value)}
-                    className={`${RETRO_INPUT} min-h-[40px] px-3 py-2 text-xs sm:text-sm`}
-                  >
-                    <option value="">All events</option>
-                    {events.map((ev) => (
-                      <option key={ev.id} value={ev.id}>
-                        {ev.title}
-                      </option>
-                    ))}
-                  </select>
-                  <select
-                    value={rosterStatusFilter}
-                    onChange={(e) =>
-                      setRosterStatusFilter(e.target.value as typeof rosterStatusFilter)
-                    }
-                    className={`${RETRO_INPUT} min-h-[40px] px-3 py-2 text-xs sm:text-sm`}
-                  >
-                    <option value="all">All statuses</option>
-                    <option value="attended">Attended only</option>
-                    <option value="pending">Pending check-in</option>
-                    <option value="test">Test entries only</option>
-                  </select>
+                  <div className="w-full sm:w-auto sm:min-w-[180px]">
+                    <CustomSelect
+                      variant="retro"
+                      label="Filter roster by event"
+                      value={rosterEventFilter}
+                      onChange={(nextVal) => setRosterEventFilter(nextVal)}
+                      className="min-h-[40px] px-3 py-2 text-xs sm:text-sm"
+                      options={[
+                        { value: "", label: "All events" },
+                        ...events.map((ev) => ({
+                          value: ev.id,
+                          label: ev.title,
+                        })),
+                      ]}
+                    />
+                  </div>
+                  <div className="w-full sm:w-auto sm:min-w-[170px]">
+                    <CustomSelect
+                      variant="retro"
+                      label="Filter roster by status"
+                      value={rosterStatusFilter}
+                      onChange={(nextVal) =>
+                        setRosterStatusFilter(nextVal as typeof rosterStatusFilter)
+                      }
+                      className="min-h-[40px] px-3 py-2 text-xs sm:text-sm"
+                      options={[
+                        { value: "all", label: "All statuses" },
+                        { value: "attended", label: "Attended only" },
+                        { value: "pending", label: "Pending check-in" },
+                        { value: "test", label: "Test entries only" },
+                      ]}
+                    />
+                  </div>
                 </div>
 
                 {filteredRsvps.length === 0 ? (
