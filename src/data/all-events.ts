@@ -27,6 +27,8 @@ export interface DetailedEvent {
   hardCap?: number;
   isRunDev?: boolean;
   rsvpPhase?: "registration" | "rsvp_open";
+  phase1EndAt?: string;
+  phase2EndAt?: string;
   competitionLive?: boolean;
   competitionStartAt?: string;
   rsvpFields?: {

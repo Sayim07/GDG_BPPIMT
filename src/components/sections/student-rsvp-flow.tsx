@@ -122,11 +122,7 @@ export function StudentRsvpFlow({
     }
   };
 
-  const effectiveStartAt = useMemo(() => {
-    if (event.competitionStartAt) return event.competitionStartAt;
-    if (event.isRunDev && event.date) return `${event.date}T14:00:00+05:30`;
-    return undefined;
-  }, [event.competitionStartAt, event.isRunDev, event.date]);
+  const effectiveStartAt = event.competitionStartAt;
 
   const [countdownNow, setCountdownNow] = useState(() => Date.now());
   useEffect(() => {
@@ -135,17 +131,43 @@ export function StudentRsvpFlow({
     return () => clearInterval(t);
   }, [event.isRunDev, effectiveStartAt]);
 
-  const countdownText = useMemo(() => {
-    if (!effectiveStartAt) return null;
-    const diff = new Date(effectiveStartAt).getTime() - countdownNow;
-    if (Number.isNaN(diff) || diff <= 0) return null;
+  const formatRemaining = (iso?: string) => {
+    if (!iso) return { text: null as string | null, expired: false };
+    const diff = new Date(iso).getTime() - countdownNow;
+    if (Number.isNaN(diff)) return { text: null as string | null, expired: false };
+    if (diff <= 0) return { text: null as string | null, expired: true };
     const totalSec = Math.floor(diff / 1000);
     const d = Math.floor(totalSec / 86400);
     const h = Math.floor((totalSec % 86400) / 3600);
     const m = Math.floor((totalSec % 3600) / 60);
     const s = totalSec % 60;
-    return `${d > 0 ? `${d}d ` : ""}${String(h).padStart(2, "0")}h ${String(m).padStart(2, "0")}m ${String(s).padStart(2, "0")}s`;
-  }, [effectiveStartAt, countdownNow]);
+    return {
+      text: `${d > 0 ? `${d}d ` : ""}${String(h).padStart(2, "0")}h ${String(m).padStart(2, "0")}m ${String(s).padStart(2, "0")}s`,
+      expired: false,
+    };
+  };
+
+  const countdownText = useMemo(
+    () => formatRemaining(effectiveStartAt).text,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [effectiveStartAt, countdownNow]
+  );
+
+  const phase1Timer = useMemo(
+    () => formatRemaining(event.phase1EndAt),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [event.phase1EndAt, countdownNow]
+  );
+
+  const phase2Timer = useMemo(
+    () => formatRemaining(event.phase2EndAt),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [event.phase2EndAt, countdownNow]
+  );
+
+  const isPhaseClosedBySchedule =
+    (event.rsvpPhase === "registration" && phase1Timer.expired) ||
+    (event.rsvpPhase === "rsvp_open" && phase2Timer.expired);
 
   useEffect(() => {
     if (!event.displayCap && !event.hardCap) return;
@@ -500,8 +522,8 @@ export function StudentRsvpFlow({
         </div>
       </div>
 
-      {/* Run Dev Competition Countdown + Open Relay Portal Card */}
-      {event.isRunDev && (() => {
+      {/* Run Dev Competition Countdown + Open Relay Portal Card (only when scheduled or live) */}
+      {event.isRunDev && (event.competitionLive || Boolean(event.competitionStartAt)) && (() => {
         const isRelayUnlocked = Boolean(event.competitionLive && !countdownText);
         return (
           <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 sm:p-6 shadow-sm space-y-4">
@@ -635,7 +657,7 @@ export function StudentRsvpFlow({
           </div>
         </div>
         )
-      ) : event.rsvpClosed || seatStats?.isFull ? (
+      ) : event.rsvpClosed || seatStats?.isFull || isPhaseClosedBySchedule ? (
         <div className="p-6 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/60 text-center space-y-1.5">
           <p className="font-heading font-semibold text-base text-zinc-900 dark:text-zinc-100">
             Registrations are currently closed for this event
@@ -649,20 +671,32 @@ export function StudentRsvpFlow({
           onSubmit={handleSubmit}
           className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4 sm:p-6 shadow-sm space-y-4"
         >
-          <div className="border-b border-zinc-200 dark:border-zinc-800 pb-3">
-            <h3 className="font-heading text-lg font-semibold text-zinc-900 dark:text-zinc-50 flex items-center gap-2">
-              <UserCheck className="w-4 h-4 text-[#1a73e8] dark:text-[#8ab4f8]" />
-              <span>
+          <div className="border-b border-zinc-200 dark:border-zinc-800 pb-3 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="font-heading text-lg font-semibold text-zinc-900 dark:text-zinc-50 flex items-center gap-2">
+                <UserCheck className="w-4 h-4 text-[#1a73e8] dark:text-[#8ab4f8]" />
+                <span>
+                  {event.rsvpPhase === "registration"
+                    ? "Event registration form"
+                    : "Event RSVP & QR pass form"}
+                </span>
+              </h3>
+              <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
                 {event.rsvpPhase === "registration"
-                  ? "Event registration form"
-                  : "Event RSVP & QR pass form"}
+                  ? "Register now — 4-member squads & QR passes will be issued after team allotment"
+                  : "Fill your details to receive your QR entry pass"}
+              </p>
+            </div>
+            {event.rsvpPhase === "registration" && phase1Timer.text && (
+              <span className="px-2.5 py-1 rounded-md text-xs font-semibold bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60 tabular-nums">
+                Closes in {phase1Timer.text}
               </span>
-            </h3>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
-              {event.rsvpPhase === "registration"
-                ? "Register now — 4-member squads & QR passes will be issued after team allotment"
-                : "Fill your details to receive your QR entry pass"}
-            </p>
+            )}
+            {event.rsvpPhase === "rsvp_open" && phase2Timer.text && (
+              <span className="px-2.5 py-1 rounded-md text-xs font-semibold bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60 tabular-nums">
+                Closes in {phase2Timer.text}
+              </span>
+            )}
           </div>
 
           {event.isRunDev && event.rsvpPhase === "rsvp_open" && (

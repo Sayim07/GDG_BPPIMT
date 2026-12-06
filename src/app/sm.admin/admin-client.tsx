@@ -461,6 +461,36 @@ export function AdminClient() {
     }
   };
 
+  const handleUpdateSchedule = async (
+    ev: AdminEvent,
+    field: "phase1EndAt" | "phase2EndAt" | "competitionStartAt",
+    isoVal: string | undefined
+  ) => {
+    setEvents((prev) =>
+      prev.map((item) =>
+        item.id === ev.id ? { ...item, [field]: isoVal } : item
+      )
+    );
+    try {
+      await fetch("/api/admin/events", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "updateSchedules",
+          eventId: ev.id,
+          [field]: isoVal || "",
+        }),
+      });
+    } catch {
+      // revert on error
+      setEvents((prev) =>
+        prev.map((item) =>
+          item.id === ev.id ? { ...item, [field]: ev[field] } : item
+        )
+      );
+    }
+  };
+
   const openCreateEvent = () => {
     const fresh = createEmptyEvent();
     setEditingEvent(fresh);
@@ -1090,35 +1120,49 @@ export function AdminClient() {
           </button>
         </div>
 
-        {ev.isRunDev && !ev.competitionLive && (
-          <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-zinc-800/10 dark:border-zinc-800 text-xs">
-            <span className="text-zinc-500 font-medium">Schedule Countdown:</span>
-            <input
-              type="datetime-local"
-              value={(() => {
-                if (!ev.competitionStartAt) return "";
-                const d = new Date(ev.competitionStartAt);
+        {ev.isRunDev && (
+          <div className="space-y-2 pt-2 border-t border-zinc-800/10 dark:border-zinc-800 text-xs">
+            {(
+              [
+                { field: "phase1EndAt", label: "Phase 1 Reg Ends" },
+                { field: "phase2EndAt", label: "Phase 2 RSVP Ends" },
+                { field: "competitionStartAt", label: "Session Starts" },
+              ] as const
+            ).map(({ field, label }) => {
+              const rawVal = ev[field];
+              const localVal = (() => {
+                if (!rawVal) return "";
+                const d = new Date(rawVal);
                 if (Number.isNaN(d.getTime())) return "";
                 const pad = (n: number) => String(n).padStart(2, "0");
                 return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-              })()}
-              onChange={(e) => {
-                const val = e.target.value;
-                if (val) {
-                  void handleToggleCompetition(ev, false, new Date(val).toISOString());
-                }
-              }}
-              className="px-2.5 py-1 rounded-lg border border-zinc-800/20 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs"
-            />
-            {ev.competitionStartAt && (
-              <button
-                type="button"
-                onClick={() => void handleToggleCompetition(ev, false, undefined)}
-                className="text-[11px] text-rose-600 hover:underline cursor-pointer"
-              >
-                Clear
-              </button>
-            )}
+              })();
+              return (
+                <div key={field} className="flex flex-wrap items-center gap-2">
+                  <span className="w-32 text-zinc-500 font-medium">{label}:</span>
+                  <input
+                    type="datetime-local"
+                    value={localVal}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      if (val) {
+                        void handleUpdateSchedule(ev, field, new Date(val).toISOString());
+                      }
+                    }}
+                    className="px-2.5 py-1 rounded-lg border border-zinc-800/20 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs"
+                  />
+                  {rawVal && (
+                    <button
+                      type="button"
+                      onClick={() => void handleUpdateSchedule(ev, field, undefined)}
+                      className="text-[11px] text-rose-600 hover:underline cursor-pointer"
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
+              );
+            })}
           </div>
         )}
       </div>

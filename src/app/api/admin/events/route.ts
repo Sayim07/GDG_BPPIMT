@@ -230,11 +230,39 @@ export async function POST(request: Request) {
     return NextResponse.json({ success: true, event: updated, events });
   }
 
+  if (body.action === "updateSchedules") {
+    const eventId = typeof body.eventId === "string" ? body.eventId.trim() : "";
+    if (!eventId) {
+      return NextResponse.json({ success: false, message: "eventId is required" }, { status: 400 });
+    }
+    const store = readAdminStore();
+    const existingCustom = store.events.find((e) => e.id === eventId);
+    const existingStatic = ALL_EVENTS.find((e) => e.id === eventId);
+    const base = existingCustom || existingStatic;
+    if (!base) {
+      return NextResponse.json({ success: false, message: "Event not found" }, { status: 404 });
+    }
+    const cleanIso = (v: unknown) =>
+      typeof v === "string" && v.trim() ? v.trim() : undefined;
+
+    const updated: AdminEvent = {
+      ...base,
+      rsvpFields: existingCustom?.rsvpFields || existingStatic?.rsvpFields || DEFAULT_RSVP_FIELDS,
+      phase1EndAt: "phase1EndAt" in body ? cleanIso(body.phase1EndAt) : base.phase1EndAt,
+      phase2EndAt: "phase2EndAt" in body ? cleanIso(body.phase2EndAt) : base.phase2EndAt,
+      competitionStartAt:
+        "competitionStartAt" in body ? cleanIso(body.competitionStartAt) : base.competitionStartAt,
+      isCustom: Boolean(existingCustom?.isCustom),
+    };
+    const events = upsertCustomEvent(updated);
+    return NextResponse.json({ success: true, event: updated, events });
+  }
+
   return NextResponse.json(
     {
       success: false,
       message:
-        "Events are managed in the codebase. Only visibility, RSVP, phase, competition, and certificate toggles are allowed here.",
+        "Events are managed in the codebase. Only visibility, RSVP, phase, competition, schedule, and certificate toggles are allowed here.",
     },
     { status: 403 }
   );

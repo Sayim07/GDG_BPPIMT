@@ -411,6 +411,15 @@ export function EventDetailView({ event }: EventDetailViewProps) {
             <div className="w-full md:w-auto flex flex-col sm:flex-row items-stretch sm:items-center gap-3 flex-shrink-0">
               {isRsvpClosed ? (
                 <>
+                  {event.isRunDev && (event.competitionLive || event.competitionStartAt) && (
+                    <Link
+                      href={`/events/${event.id}/play`}
+                      className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl border-[2.5px] border-black bg-[#1a73e8] hover:bg-[#1557b0] text-white font-mono font-black text-xs sm:text-sm uppercase tracking-wider shadow-[3px_3px_0px_0px_#000] transition-colors"
+                    >
+                      <span>Open Relay Portal</span>
+                      <ArrowUpRight className="w-4 h-4" />
+                    </Link>
+                  )}
                   {/* RSVP Closed Button */}
                   <div className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl border-[2.5px] border-black bg-zinc-200 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 font-mono font-black text-xs sm:text-sm uppercase tracking-wider shadow-[3px_3px_0px_0px_#000] cursor-not-allowed select-none">
                     <XCircle className="w-4 h-4 text-zinc-500" />
