@@ -1,6 +1,6 @@
 # Tracker — GDG on Campus BPPIMT
 
-> **Reference:** Mirrors [ImplementationPlan.md §1](file:///s:/sayim/GDG-web/brain/ImplementationPlan.md#L10) and logs architectural milestones.
+> **Reference:** Mirrors [ImplementationPlan.md §1](file:///s:/sayim/GDG-web/brain/ImplementationPlan.md#L10) and [progress.md](file:///s:/sayim/GDG-web/brain/progress.md) for architectural milestones and detailed codebase progress.
 
 ---
 
@@ -60,9 +60,30 @@
 ### Phase 5: Production Deployment & Verification
 | Task ID | Task Description | Owner | Status | Notes |
 | :--- | :--- | :--- | :---: | :--- |
-| **T5.1** | Production build test (`npm run build`) | Tech Lead | **Done** | Verified with 0 type errors, 0 lint warnings. |
-| **T5.2** | Deployment to Vercel | Tech Lead | Ready | GitHub repo ready for final user commit & push. |
-| **T5.3** | **[BLOCKING EXIT]** Final Sign-Off | Tech Lead | Ready | Ready for Tech Lead review. |
+| **T5.1** | Production build test (`pnpm run build`) | Tech Lead | **Done** | Verified with 0 type errors, 37/37 routes built. |
+| **T5.2** | Deployment to Vercel | Tech Lead | **Done** | Deployed at `gdgbppimt.vercel.app` with MongoDB env vars. |
+| **T5.3** | **[BLOCKING EXIT]** Final Sign-Off | Tech Lead | **Done** | Verified live and ready for Phase 6–7 extensions. |
+
+---
+
+### Phase 6: MongoDB Atlas, Admin Console & Google Sheets Sync
+| Task ID | Task Description | Owner | Status | Notes |
+| :--- | :--- | :--- | :---: | :--- |
+| **T6.1** | Connect MongoDB Atlas (`gdg_bppimt`) | Tech Lead | **Done** | Pooled serverless client in `src/lib/mongodb.ts`. |
+| **T6.2** | Migrate Admin Store & await event toggles | Tech Lead | **Done** | `upsertCustomEventAsync()` persists toggles directly to MongoDB. |
+| **T6.3** | Codebase-only Events + `hiddenOnSite` Preview | Tech Lead | **Done** | Events managed in `all-events.ts`; `/sm.admin` toggles visibility & preview. |
+| **T6.4** | Universal QR Attendance Scanner (`jsQR`) | Tech Lead | **Done** | `BarcodeDetector` + downscaled `jsQR` fallback + animated viewfinder + Sheet/Mongo sync. |
+
+---
+
+### Phase 7: GDG Run Dev 4-Round Relay & Custom Ticket
+| Task ID | Task Description | Owner | Status | Notes |
+| :--- | :--- | :--- | :---: | :--- |
+| **T7.1** | Add `gdg-run-dev-2026` with Caps & 2-Phase RSVP | Tech Lead | **Done** | Display Cap `100`, Hard Cap `120`, Phase A/B + 3 schedule timers. |
+| **T7.2** | Randomized 4-Member Squad Generator | Tech Lead | **Done** | Pairs 1 Laptop Bringer + 3 teammates (`RUN-XXXX`) in `rundev_squads`. |
+| **T7.3** | Custom SVG/PNG Ticket (`rundev-ticket-base.svg`) | Tech Lead | **Done** | Prints Team Name, Student Name, Ticket ID & QR; downloadable as PNG. |
+| **T7.4** | 4-Round Relay Portal (`/events/[id]/play`) & Judge Tab | Tech Lead | **Done** | 40-min server clock, Figma/Notes/Live URL/Silent Quiz + Live Leaderboard. |
+| **T7.5** | **[BLOCKING EXIT]** Clean Test Data & Build Pass | Tech Lead | **Done** | See [progress.md](file:///s:/sayim/GDG-web/brain/progress.md) for full details. |
 
 ---
 
@@ -77,7 +98,9 @@
 | Date | Decision | Reason | Doc Updated? |
 | :--- | :--- | :--- | :---: |
 | 2026-11-06 | Choose Next.js 15 App Router as default framework | Native SSG, edge speed, built-in SEO metadata, and best compatibility with shadcn/ui and 21st.dev. | Yes ([TRD.md §2](file:///s:/sayim/GDG-web/brain/TRD.md#L30)) |
-| 2026-11-06 | Zero-backend static JSON architecture | Eliminates server costs, database maintenance, and auth security vulnerabilities for college chapter. | Yes ([PRD.md §2](file:///s:/sayim/GDG-web/brain/PRD.md#L20)) |
+| 2026-11-06 | Zero-backend static JSON architecture | Initial static chapter site setup before dynamic admin/event operations were added. | Yes ([PRD.md §2](file:///s:/sayim/GDG-web/brain/PRD.md#L20)) |
+| 2026-12-06 | Upgrade to MongoDB Atlas + Google Sheets Hybrid | Required for live RSVP caps, attendance QR check-in, Run Dev squads, and real-time 4-round relay sessions on Vercel. | Yes ([progress.md](file:///s:/sayim/GDG-web/brain/progress.md)) |
+| 2026-12-06 | Manage events in codebase only (`all-events.ts`) | Prevents accidental admin deletions/edits; `/sm.admin` controls visibility (`hiddenOnSite`), RSVP, phase, schedules & certificates. | Yes ([progress.md](file:///s:/sayim/GDG-web/brain/progress.md)) |
 | 2026-11-06 | Enforce exact App Name: `GDG on Campus BPPIMT` | Mandatory Google Developer Community branding compliance. | Yes ([Design.md §0](file:///s:/sayim/GDG-web/brain/Design.md#L10)) |
 | 2026-11-06 | Eliminate Discord & Bevy terminology | User directive: Discord is not used on campus; Bevy is internal vendor terminology replaced with "Official Chapter Page". | Yes |
 | 2026-11-06 | Strict Git Auto-Commit & Auto-Push Prohibition | User requested full manual control over commits and pushes. Agent must leave all work in local working tree. | Yes ([Rules.md §3](file:///s:/sayim/GDG-web/brain/Rules.md#L28)) |
