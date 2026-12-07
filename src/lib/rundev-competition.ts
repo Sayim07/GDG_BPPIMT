@@ -64,14 +64,13 @@ export function getEventRegistrationState(event: RegistrationEvent, nowMs: numbe
     : event.registrationEndAt;
   const endMs = Date.parse(endIso ?? "");
   if (endMs <= nowMs) return { status: "closed", reason: "ended" };
-  if (isRegistrationPaused(event)) return { status: "closed", reason: "paused" };
-
   const countdown = (targetIso: string, targetMs: number): RegistrationCountdown => ({
     targetIso,
     remainingMs: targetMs - nowMs,
     formatted: formatRunDevCountdown(targetMs - nowMs),
   });
   if (startIso && startMs > nowMs) return { status: "scheduled", countdown: countdown(startIso, startMs) };
+  if (isRegistrationPaused(event)) return { status: "closed", reason: "paused" };
   return endIso && endMs > nowMs
     ? { status: "open", countdown: countdown(endIso, endMs) }
     : { status: "open" };
