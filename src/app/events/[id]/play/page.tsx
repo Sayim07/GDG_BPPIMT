@@ -90,8 +90,9 @@ export default function RunDevPlayPage({
   const roundRemainingSec = useMemo(() => {
     if (!session) return 0;
     const roundStartKey = `round${session.currentRound}StartedAt` as keyof RunDevSession;
-    const roundStartMs = session[roundStartKey]
-      ? Date.parse(session[roundStartKey]!)
+    const roundStartRaw = session[roundStartKey];
+    const roundStartMs = roundStartRaw
+      ? Date.parse(String(roundStartRaw))
       : Date.parse(session.startedAt);
     const roundDurationMs = ROUND_DURATION_MINUTES[session.currentRound] * 60_000;
     return Math.max(0, Math.floor((roundStartMs + roundDurationMs - nowMs) / 1000));

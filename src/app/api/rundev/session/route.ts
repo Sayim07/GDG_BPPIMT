@@ -239,8 +239,9 @@ export async function POST(request: Request) {
 
     // Per-round time limit enforcement
     const roundStartKey = `round${round}StartedAt` as keyof RunDevSession;
-    const roundStartMs = session[roundStartKey]
-      ? Date.parse(session[roundStartKey]!)
+    const roundStartRaw = session[roundStartKey];
+    const roundStartMs = roundStartRaw
+      ? Date.parse(String(roundStartRaw))
       : Date.parse(session.startedAt);
     const roundDurationMs = ROUND_DURATION_MINUTES[round] * 60_000;
     if (nowMs > roundStartMs + roundDurationMs) {
