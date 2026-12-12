@@ -344,22 +344,21 @@ export function EventDetailView({ event, initialNow }: EventDetailViewProps) {
                     </h3>
                   </div>
 
-                  <div className="space-y-3 text-xs sm:text-sm md:text-base text-zinc-800 dark:text-zinc-200 leading-relaxed">
+                  <div className="space-y-3">
                     {event.fullDescription && event.fullDescription.length > 0 ? (
-                      event.fullDescription.map((paragraph, pIdx) =>
-                        paragraph.startsWith("• Round ") ? (
-                          <div
-                            key={pIdx}
-                            className="px-3.5 py-2.5 rounded-xl border-[1.5px] border-black/80 dark:border-white/60 bg-[#FFFDF7] dark:bg-zinc-800/80 shadow-[2px_2px_0px_0px_#000] dark:shadow-[2px_2px_0px_0px_rgba(255,255,255,0.4)] font-semibold text-black dark:text-zinc-100"
-                          >
-                            {paragraph.replace(/^•\s*/, "")}
-                          </div>
-                        ) : (
-                          <p key={pIdx}>{paragraph}</p>
-                        )
-                      )
+                      event.fullDescription.map((paragraph, pIdx) => (
+                        <div
+                          key={pIdx}
+                          className="p-3.5 sm:p-4 rounded-xl border-2 border-black dark:border-white/70 bg-[#FFFDF9] dark:bg-zinc-800 shadow-[3px_3px_0px_0px_#000] dark:shadow-[3px_3px_0px_0px_rgba(255,255,255,0.6)] flex items-start gap-3 text-xs sm:text-sm md:text-base text-black dark:text-zinc-100 leading-relaxed"
+                        >
+                          <span className="mt-0.5 flex-shrink-0">▸</span>
+                          <span>{paragraph}</span>
+                        </div>
+                      ))
                     ) : (
-                      <p>{event.shortDescription}</p>
+                      <p className="text-xs sm:text-sm md:text-base text-zinc-800 dark:text-zinc-200 leading-relaxed">
+                        {event.shortDescription}
+                      </p>
                     )}
                   </div>
                 </motion.div>
