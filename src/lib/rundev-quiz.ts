@@ -128,6 +128,13 @@ export function gradeQuizAnswers(
   };
 }
 
+export const ROUND_DURATION_MINUTES: Record<1 | 2 | 3 | 4, number> = {
+  1: 20,
+  2: 20,
+  3: 10,
+  4: 10,
+};
+
 export const DEFAULT_RELAY_CONFIG: RelayConfig = {
   durationMinutes: 60,
   round1: {

@@ -7,6 +7,7 @@ import {
   DEFAULT_RELAY_CONFIG,
   getPublicQuizQuestions,
   gradeQuizAnswers,
+  ROUND_DURATION_MINUTES,
 } from "@/lib/rundev-quiz";
 import { RunDevSession, RunDevSquad } from "@/lib/rundev-types";
 
@@ -174,6 +175,7 @@ export async function POST(request: Request) {
         teamName: squad.teamName,
         eventId,
         startedAt: new Date().toISOString(),
+        round1StartedAt: new Date().toISOString(),
         penaltySeconds: 0,
         currentRound: 1,
       };
@@ -235,6 +237,22 @@ export async function POST(request: Request) {
       );
     }
 
+    // Per-round time limit enforcement
+    const roundStartKey = `round${round}StartedAt` as keyof RunDevSession;
+    const roundStartMs = session[roundStartKey]
+      ? Date.parse(session[roundStartKey]!)
+      : Date.parse(session.startedAt);
+    const roundDurationMs = ROUND_DURATION_MINUTES[round] * 60_000;
+    if (nowMs > roundStartMs + roundDurationMs) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: `Round ${round} time limit (${ROUND_DURATION_MINUTES[round]} mins) has expired.`,
+        },
+        { status: 400 }
+      );
+    }
+
     // Round 1: Material Sketch (Figma / Excalidraw URL)
     if (round === 1) {
       const round1Url = typeof body.round1Url === "string" ? body.round1Url.trim() : "";
@@ -254,6 +272,7 @@ export async function POST(request: Request) {
           $set: {
             round1Url,
             round1SubmittedAt: new Date().toISOString(),
+            round2StartedAt: new Date().toISOString(),
             currentRound: 2,
           },
         },
@@ -282,6 +301,7 @@ export async function POST(request: Request) {
           $set: {
             round2Notes: round2Notes.slice(0, 600),
             round2SubmittedAt: new Date().toISOString(),
+            round3StartedAt: new Date().toISOString(),
             currentRound: 3,
           },
         },
@@ -313,6 +333,7 @@ export async function POST(request: Request) {
             round3LiveUrl,
             round3HttpOk: true,
             round3SubmittedAt: new Date().toISOString(),
+            round4StartedAt: new Date().toISOString(),
             currentRound: 4,
           },
         },

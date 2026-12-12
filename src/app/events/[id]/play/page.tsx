@@ -22,6 +22,7 @@ import {
 import { GridBackground } from "@/components/ui/grid-background";
 import { generateQrMatrix, qrMatrixToSvg } from "@/lib/qr-code";
 import { formatRunDevCountdown } from "@/lib/rundev-competition";
+import { ROUND_DURATION_MINUTES } from "@/lib/rundev-quiz";
 import { useRunDevCompetition } from "@/lib/use-rundev-competition";
 import {
   RunDevQuizQuestionPublic,
@@ -84,6 +85,17 @@ export default function RunDevPlayPage({
     if (!session?.lockUntil || nowMs >= session.lockUntil) return 0;
     return Math.ceil((session.lockUntil - nowMs) / 1000);
   }, [session?.lockUntil, nowMs]);
+
+  // Per-round remaining time
+  const roundRemainingSec = useMemo(() => {
+    if (!session) return 0;
+    const roundStartKey = `round${session.currentRound}StartedAt` as keyof RunDevSession;
+    const roundStartMs = session[roundStartKey]
+      ? Date.parse(session[roundStartKey]!)
+      : Date.parse(session.startedAt);
+    const roundDurationMs = ROUND_DURATION_MINUTES[session.currentRound] * 60_000;
+    return Math.max(0, Math.floor((roundStartMs + roundDurationMs - nowMs) / 1000));
+  }, [session, nowMs]);
 
   const finishedDurationSec = useMemo(() => {
     if (!session?.startedAt || !session?.finishedAt) return 0;
@@ -197,15 +209,27 @@ export default function RunDevPlayPage({
           </Link>
 
           {session && !session.finishedAt && (
-            <div
-              className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold tabular-nums border ${
-                remainingSeconds <= 300
-                  ? "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800"
-                  : "bg-surface-card text-text-primary border-border-subtle"
+            <div className="flex items-center gap-3">
+              <div
+                className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold tabular-nums border ${
+                  remainingSeconds <= 300
+                    ? "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800"
+                    : "bg-surface-card text-text-primary border-border-subtle"
+                }`}
+              >
+                <Clock className="w-4 h-4 text-[#1a73e8]" />
+                <span>{formatSeconds(remainingSeconds)} total remaining</span>
+              </div>
+              <div
+                className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold tabular-nums border ${
+                  roundRemainingSec <= 60
+                    ? "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800"
+                    : "bg-surface-card text-text-primary border-border-subtle"
               }`}
-            >
-              <Clock className="w-4 h-4 text-[#1a73e8]" />
-              <span>{formatSeconds(remainingSeconds)} remaining</span>
+              >
+                <Clock className="w-4 h-4 text-[#1a73e8]" />
+                <span>Round {session.currentRound}: {formatSeconds(roundRemainingSec)}</span>
+              </div>
             </div>
           )}
         </div>
