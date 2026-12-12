@@ -30,6 +30,7 @@ export interface RelayRoundConfig {
   title: string;
   brief: string;
   hint?: string;
+  durationMinutes?: number;
 }
 
 export interface RelayConfig {

@@ -55,15 +55,15 @@ export const ALL_EVENTS: DetailedEvent[] = [
     shortDescription:
       "A high-energy 4-round, single-laptop technical relay contest where 4-member squads design, build, deploy, and conquer the GCP Gauntlet in 40 minutes.",
     fullDescription: [
-      "GDG Run Dev is BPPIMT's flagship on-campus technical relay contest — a retro-style, fast-paced showdown where squads of 4 students share ONE laptop and race through 4 rounds in 40 minutes.",
+      "GDG Run Dev is BPPIMT's flagship on-campus technical relay contest — a retro-style, fast-paced showdown where squads of 4 students share ONE laptop and race through 4 rounds.",
       "The rule is simple: 4 members, 4 rounds, 1 laptop. Each squad member takes on ONE round — no single person can do all 4. It's a true relay.",
-      "Here's how it works:",
-      "• Register first (Phase A). We sort you into balanced squads of 4 — 1 person brings a charged laptop, 3 are teammates.",
-      "• Event day (Dec 16, 2026): 40 minutes on the clock, 4 rounds back-to-back:",
-      "  Round 1: Material Sketch — Sketch your app idea on Figma or Excalidraw.",
-      "  Round 2: Gemini Forge — Build a working prototype with AI.",
-      "  Round 3: Cloud Run — Deploy your project live on the internet with HTTPS.",
-      "  Round 4: GCP Gauntlet — Crack 10 technical questions. Need 8/10 to pass.",
+      "Event day (Dec 16, 2026): 2:00 – 3:30 PM (IST) at C Block Seminar Hall.",
+      "• 2:00 – 2:30 PM: Normal session — squads arrive, venue QR check-in, and get settled.",
+      "• 2:30 – 3:30 PM: Competition clock starts — 60 minutes, 4 rounds back-to-back:",
+      "  Round 1: Material Sketch — 20 mins — Sketch your app idea on Figma or Excalidraw.",
+      "  Round 2: Gemini Forge — 20 mins — Build a working prototype with AI.",
+      "  Round 3: Cloud Run — 10 mins — Deploy your project live on the internet with HTTPS.",
+      "  Round 4: GCP Gauntlet — 10 mins — Crack 10 technical questions. Need 8/10 to pass.",
       "• After registration, Phase B unlocks your squad, Team Code, and QR entry pass.",
       "• Top squads take home certificates and prizes.",
       "No experience needed — just bring energy, a charged laptop, and the will to build!"

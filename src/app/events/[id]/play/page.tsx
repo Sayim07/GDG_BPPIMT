@@ -228,7 +228,7 @@ export default function RunDevPlayPage({
                 Enter Your Squad Team Code
               </h1>
               <p className="text-sm text-text-secondary mt-1.5">
-                Only 1 laptop per squad should log in. Your organizer must mark your squad as checked in at the venue before the 40-minute relay clock starts.
+                Only 1 laptop per squad should log in. Your organizer must mark your squad as checked in at the venue before the 60-minute relay clock starts (2:30 – 3:30 PM).
               </p>
             </div>
 
@@ -387,7 +387,7 @@ export default function RunDevPlayPage({
                       Round 1: Material Sketch (UI/UX Wireframe)
                     </h3>
                     <p className="text-sm text-text-secondary mt-1">
-                      Design your 2-screen clickable wireframe in Figma or Excalidraw and paste the link below to unlock Round 2.
+                      20 minutes — Design your 2-screen clickable wireframe in Figma or Excalidraw and paste the link below to unlock Round 2.
                     </p>
                   </div>
                   <input
@@ -416,7 +416,7 @@ export default function RunDevPlayPage({
                       Round 2: Gemini Forge (Vibecoding)
                     </h3>
                     <p className="text-sm text-text-secondary mt-1">
-                      Build the functional frontend + mock API prototype on this laptop from Round 1&apos;s wireframe.
+                      20 minutes — Build the functional frontend + mock API prototype on this laptop from Round 1&apos;s wireframe.
                     </p>
                   </div>
                   <textarea
@@ -454,7 +454,7 @@ export default function RunDevPlayPage({
                       Round 3: Cloud Run (Deploy &amp; Ship)
                     </h3>
                     <p className="text-sm text-text-secondary mt-1">
-                      Deploy your prototype live (Vercel, Firebase Hosting, or Cloud Run). We automatically verify live HTTP reachability before unlocking the Final Quiz.
+                      10 minutes — Deploy your prototype live (Vercel, Firebase Hosting, or Cloud Run). We automatically verify live HTTP reachability before unlocking the Final Quiz.
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
@@ -490,7 +490,7 @@ export default function RunDevPlayPage({
                       Round 4: GCP Gauntlet (Final Tech Quiz)
                     </h3>
                     <p className="text-sm text-text-secondary mt-1">
-                      Answer all 10 questions and submit to stop your official relay clock.
+                      10 minutes — Answer all 10 questions and submit to stop your official relay clock.
                     </p>
                   </div>
 

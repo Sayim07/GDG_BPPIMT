@@ -129,21 +129,24 @@ export function gradeQuizAnswers(
 }
 
 export const DEFAULT_RELAY_CONFIG: RelayConfig = {
-  durationMinutes: 40,
+  durationMinutes: 60,
   round1: {
     title: "Material Sketch (UI/UX Wireframe)",
     brief: "Design your 2-screen clickable wireframe in Figma or Excalidraw and paste the link to unlock Round 2.",
     hint: "Must be a valid figma.com or excalidraw.com link.",
+    durationMinutes: 20,
   },
   round2: {
     title: "Gemini Forge (Vibecoding)",
     brief: "Build the functional frontend + mock API prototype on this laptop from Round 1's wireframe.",
     hint: "Teammates verify functionality before moving to deployment.",
+    durationMinutes: 20,
   },
   round3: {
     title: "Cloud Run (Deploy & Ship)",
     brief: "Deploy your prototype live (Vercel, Firebase Hosting, or Cloud Run) and submit the live HTTPS URL.",
     hint: "System automatically verifies HTTP 2xx/3xx reachability.",
+    durationMinutes: 10,
   },
   round4: {
     title: "GCP Gauntlet (Final Tech Quiz)",
@@ -151,6 +154,7 @@ export const DEFAULT_RELAY_CONFIG: RelayConfig = {
     hint: "10 technical questions on Google Cloud, Web, Gemini AI, Firebase, Next.js & Git.",
     passScore: 8,
     lockSeconds: 20,
+    durationMinutes: 10,
     questions: GCP_GAUNTLET_QUESTIONS.map((q) => ({
       id: q.id,
       topic: q.topic,
