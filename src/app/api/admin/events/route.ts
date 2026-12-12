@@ -128,6 +128,12 @@ export async function POST(request: Request) {
           { status: 400 }
         );
       }
+      // Setting a registration start schedule should arm it to open automatically unless explicitly paused later.
+      if (changes.registrationStartAt) {
+        changes.registrationPaused = false;
+        changes.rsvpClosed = false;
+        changes.rsvpEnabled = true;
+      }
       break;
     }
     case "toggleCompetition":
