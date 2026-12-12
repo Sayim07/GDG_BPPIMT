@@ -346,15 +346,41 @@ export function EventDetailView({ event, initialNow }: EventDetailViewProps) {
 
                   <div className="space-y-3">
                     {event.fullDescription && event.fullDescription.length > 0 ? (
-                      event.fullDescription.map((paragraph, pIdx) => (
-                        <div
-                          key={pIdx}
-                          className="p-3.5 sm:p-4 rounded-xl border-2 border-black dark:border-white/70 bg-[#FFFDF9] dark:bg-zinc-800 shadow-[3px_3px_0px_0px_#000] dark:shadow-[3px_3px_0px_0px_rgba(255,255,255,0.6)] flex items-start gap-3 text-xs sm:text-sm md:text-base text-black dark:text-zinc-100 leading-relaxed"
-                        >
-                          <span className="mt-0.5 flex-shrink-0">▸</span>
-                          <span>{paragraph}</span>
-                        </div>
-                      ))
+                      event.fullDescription.map((paragraph, pIdx) => {
+                        const isWhatsApp = paragraph.includes("chat.whatsapp.com");
+                        return (
+                          <div
+                            key={pIdx}
+                            className="p-3.5 sm:p-4 rounded-xl border-2 border-black dark:border-white/70 bg-[#FFFDF9] dark:bg-zinc-800 shadow-[3px_3px_0px_0px_#000] dark:shadow-[3px_3px_0px_0px_rgba(255,255,255,0.6)] flex items-start gap-3 text-xs sm:text-sm md:text-base text-black dark:text-zinc-100 leading-relaxed"
+                          >
+                            <span className="mt-0.5 flex-shrink-0">
+                              {isWhatsApp ? (
+                                <span className="text-green-600">📱</span>
+                              ) : (
+                                "▸"
+                              )}
+                            </span>
+                            {isWhatsApp ? (
+                              <>
+                                <span className="flex-shrink-0">
+                                  Any query or doubt? Ask in our official WhatsApp group:
+                                </span>
+                                <br />
+                                <a
+                                  href={paragraph.replace(/^.*?https:/, "https:")}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-[#25D366] underline underline-offset-2 hover:text-[#128C7E] transition-colors font-semibold"
+                                >
+                                  Join WhatsApp Group ↗
+                                </a>
+                              </>
+                            ) : (
+                              <span>{paragraph}</span>
+                            )}
+                          </div>
+                        );
+                      })
                     ) : (
                       <p className="text-xs sm:text-sm md:text-base text-zinc-800 dark:text-zinc-200 leading-relaxed">
                         {event.shortDescription}

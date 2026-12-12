@@ -66,6 +66,7 @@ export const ALL_EVENTS: DetailedEvent[] = [
       "  Round 4: GCP Gauntlet — 10 mins — Crack 10 technical questions. Need 8/10 to pass.",
       "• After registration, Phase B unlocks your squad, Team Code, and QR entry pass.",
       "• Top squads take home certificates and prizes.",
+      "• Join the official WhatsApp group for updates and squad coordination: https://chat.whatsapp.com/HmAdd9jIEA82TVbaYaROpg",
       "No experience needed — just bring energy, a charged laptop, and the will to build!"
     ],
     highlights: [
