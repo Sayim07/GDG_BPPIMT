@@ -53,7 +53,7 @@ export const ALL_EVENTS: DetailedEvent[] = [
     id: "gdg-run-dev-2026",
     title: "GDG Run Dev — 4-Round Technical Relay",
     shortDescription:
-      "A high-energy 4-round, single-laptop technical relay contest where 4-member squads design, build, deploy, and conquer the GCP Gauntlet in 40 minutes.",
+      "A high-energy 4-round, single-laptop technical relay contest where 4-member squads design, build, deploy, and conquer the GCP Gauntlet in 60 minutes.",
     fullDescription: [
       "GDG Run Dev is BPPIMT's flagship on-campus technical relay contest — a retro-style, fast-paced showdown where squads of 4 students share ONE laptop and race through 4 rounds.",
       "The rule is simple: 4 members, 4 rounds, 1 laptop. Each squad member takes on ONE round — no single person can do all 4. It's a true relay.",
@@ -70,7 +70,7 @@ export const ALL_EVENTS: DetailedEvent[] = [
     ],
     highlights: [
       "Randomized 4-member squad formation (1 Laptop Bringer + 3 teammates)",
-      "40-minute live relay across Design, Vibecoding, Deployment & GCP Quiz",
+      "60-minute live relay across Design, Vibecoding, Deployment & GCP Quiz",
       "Real-time leaderboard with automated URL & quiz verification",
       "Certificates & winner verification for top-performing squads"
     ],
@@ -83,7 +83,7 @@ export const ALL_EVENTS: DetailedEvent[] = [
     displayDate: "Dec 16, 2026",
     month: "DEC",
     day: "16",
-    time: "2:00 – 4:30 PM (IST)",
+    time: "2:00 – 3:30 PM (IST)",
     location: "C BLOCK, BPPIMT Campus",
     venue: "C Block Seminar Hall, B.P. Poddar Institute of Management and Technology, Kolkata",
     seats: "100 Seats",
