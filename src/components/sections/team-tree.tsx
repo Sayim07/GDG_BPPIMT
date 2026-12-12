@@ -206,7 +206,7 @@ function RetroMessageBox({
         y: "-50%"
       }}
       transition={{ type: "spring", stiffness: 420, damping: 28 }}
-      className={`absolute z-40 pointer-events-none ${
+      className={`absolute z-40 pointer-events-none max-w-[calc(100vw-2rem)] ${
         isWide || isLongBio
           ? "w-[380px] sm:w-[430px] md:w-[455px]"
           : "w-[360px] sm:w-[410px] md:w-[435px]"

@@ -65,7 +65,8 @@ export const ALL_EVENTS: DetailedEvent[] = [
       "  Round 3: Cloud Run — 10 mins — Deploy your project live on the internet with HTTPS.",
       "  Round 4: GCP Gauntlet — 10 mins — Crack 10 technical questions. Need 8/10 to pass.",
       "• After registration, Phase B unlocks your squad, Team Code, and QR entry pass.",
-      "• Top squads take home certificates and prizes.",
+      "• Every participant who completes the relay gets an official GDG Certificate of Participation.",
+      "• There is no cash prize or merchandise for this event — certificates only.",
       "• Join the official WhatsApp group for updates and squad coordination: https://chat.whatsapp.com/HmAdd9jIEA82TVbaYaROpg",
       "No experience needed — just bring energy, a charged laptop, and the will to build!"
     ],
@@ -73,7 +74,8 @@ export const ALL_EVENTS: DetailedEvent[] = [
       "Randomized 4-member squad formation (1 Laptop Bringer + 3 teammates)",
       "60-minute live relay across Design, Vibecoding, Deployment & GCP Quiz",
       "Real-time leaderboard with automated URL & quiz verification",
-      "Certificates & winner verification for top-performing squads"
+      "Official GDG Certificate of Participation for every squad that completes the relay",
+      "No cash prizes or merchandise — certificates only"
     ],
     prerequisites: [
       "At least 1 member per squad brings a charged laptop (indicate during registration)",

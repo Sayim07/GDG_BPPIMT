@@ -361,22 +361,19 @@ export function EventDetailView({ event, initialNow }: EventDetailViewProps) {
                               )}
                             </span>
                             {isWhatsApp ? (
-                              <>
-                                <span className="flex-shrink-0">
-                                  Any query or doubt? Ask in our official WhatsApp group:
-                                </span>
-                                <br />
+                              <span className="min-w-0">
+                                Any query or doubt? Ask in our official WhatsApp group:{" "}
                                 <a
-                                  href={paragraph.replace(/^.*?https:/, "https:")}
+                                  href={paragraph.replace(/^.*?(https:\/\/chat\.whatsapp\.com\/\S+).*$/, "$1")}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="text-[#25D366] underline underline-offset-2 hover:text-[#128C7E] transition-colors font-semibold"
+                                  className="text-[#128C7E] dark:text-[#25D366] underline underline-offset-2 hover:text-[#075E54] dark:hover:text-[#128C7E] transition-colors font-semibold break-words"
                                 >
                                   Join WhatsApp Group ↗
                                 </a>
-                              </>
+                              </span>
                             ) : (
-                              <span>{paragraph}</span>
+                              <span className="min-w-0 break-words">{paragraph}</span>
                             )}
                           </div>
                         );

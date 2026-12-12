@@ -9,6 +9,9 @@ const config: Config = {
   ],
   theme: {
     extend: {
+      screens: {
+        xs: "420px",
+      },
       colors: {
         "gdg-blue": "#4285F4",
         "gdg-red": "#EA4335",

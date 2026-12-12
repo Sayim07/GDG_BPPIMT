@@ -606,7 +606,7 @@ export function Hero() {
 
       {/* GDG Female Parachute Mascot (Left side, slightly higher - Drag to move) */}
       <div
-        className="absolute z-[15] left-2 sm:left-6 md:left-10 lg:left-14 xl:left-18 bottom-44 sm:bottom-auto sm:top-[22%] md:top-[24%] lg:top-[26%] pointer-events-none"
+        className="absolute z-[15] left-2 sm:left-6 md:left-10 lg:left-14 xl:left-16 bottom-44 sm:bottom-auto sm:top-[22%] md:top-[24%] lg:top-[26%] pointer-events-none"
       >
         <div
           ref={mascotFemaleRef}
@@ -636,7 +636,7 @@ export function Hero() {
           </div>
 
           {/* Parachute Mascot Image */}
-          <div className="w-36 sm:w-39 md:w-36 lg:w-44 xl:w-48 filter drop-shadow-[0_8px_16px_rgba(0,0,0,0.15)] sm:filter sm:drop-shadow-[0_12px_24px_rgba(0,0,0,0.22)] transition-transform duration-300 ease-out hover:scale-105 active:scale-95">
+          <div className="w-36 md:w-36 lg:w-44 xl:w-48 filter drop-shadow-[0_8px_16px_rgba(0,0,0,0.15)] sm:filter sm:drop-shadow-[0_12px_24px_rgba(0,0,0,0.22)] transition-transform duration-300 ease-out hover:scale-105 active:scale-95">
             <Image
               src="/images/gdg-parachute-female.png"
               alt="Google Developer Groups On Campus BPPIMT Female Parachute Mascot"
@@ -656,7 +656,7 @@ export function Hero() {
 
       {/* GDG Male Parachute Mascot (Right side, slightly lower - Drag to move) */}
       <div
-        className="absolute z-[15] right-2 sm:right-6 md:right-10 lg:right-14 xl:right-18 bottom-32 sm:bottom-auto sm:top-[30%] md:top-[33%] lg:top-[36%] pointer-events-none"
+        className="absolute z-[15] right-2 sm:right-6 md:right-10 lg:right-14 xl:right-16 bottom-32 sm:bottom-auto sm:top-[30%] md:top-[33%] lg:top-[36%] pointer-events-none"
       >
         <div
           ref={mascotMaleRef}
@@ -686,7 +686,7 @@ export function Hero() {
           </div>
 
           {/* Parachute Mascot Image — larger on mobile (w-24), desktop unchanged */}
-          <div className="w-36 sm:w-29 md:w-36 lg:w-44 xl:w-48 filter drop-shadow-[0_8px_16px_rgba(0,0,0,0.15)] sm:filter sm:drop-shadow-[0_12px_24px_rgba(0,0,0,0.22)] transition-transform duration-300 ease-out hover:scale-105 active:scale-95">
+          <div className="w-36 md:w-36 lg:w-44 xl:w-48 filter drop-shadow-[0_8px_16px_rgba(0,0,0,0.15)] sm:filter sm:drop-shadow-[0_12px_24px_rgba(0,0,0,0.22)] transition-transform duration-300 ease-out hover:scale-105 active:scale-95">
             <Image
               src="/images/gdg-parachute-male.png"
               alt="Google Developer Groups On Campus BPPIMT Male Parachute Mascot"

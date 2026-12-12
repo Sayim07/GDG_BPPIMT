@@ -200,7 +200,7 @@ export default function RunDevPlayPage({
       <GridBackground variant="default" />
 
       <div className="relative z-10 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
-        <div className="flex items-center justify-between gap-4">
+        <div className="flex items-center justify-between gap-4 flex-wrap">
           <Link
             href={`/events/${eventId}`}
             className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium text-text-secondary hover:text-text-primary transition-colors"
@@ -210,7 +210,7 @@ export default function RunDevPlayPage({
           </Link>
 
           {session && !session.finishedAt && (
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
               <div
                 className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold tabular-nums border ${
                   remainingSeconds <= 300

@@ -28,6 +28,9 @@
 html {
   /* scroll-behavior: smooth is set via data-scroll-behavior="smooth" on <html> in layout.tsx
      for compatibility with Next.js 16 route transitions */
+  /* `clip` (not `hidden`) prevents sideways page scroll on mobile without
+     creating a scroll container that would break `position: sticky` headers. */
+  overflow-x: clip;
 }
 
 body {
@@ -37,6 +40,7 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
+  overflow-x: clip;
 }
 
 /* Prevent cursor-dragging / ghost-image pull on all images, SVGs, and links */
