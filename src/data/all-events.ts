@@ -88,7 +88,7 @@ export const ALL_EVENTS: DetailedEvent[] = [
     day: "16",
     time: "2:00 – 3:30 PM (IST)",
     location: "C BLOCK, BPPIMT Campus",
-    venue: "C Block Seminar Hall, B.P. Poddar Institute of Management and Technology, Kolkata",
+    venue: "C Block Activity Room, B.P. Poddar Institute of Management and Technology, Kolkata",
     seats: "100 Seats",
     status: "upcoming",
     tag: "Technical Relay",
