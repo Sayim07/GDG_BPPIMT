@@ -1860,6 +1860,16 @@ export function AdminClient() {
                       });
                     };
 
+                    const updateRoundDuration = (
+                      key: "round1" | "round2" | "round3" | "round4",
+                      minutes: number
+                    ) => {
+                      updateRelay({
+                        ...relay,
+                        [key]: { ...relay[key], durationMinutes: minutes },
+                      });
+                    };
+
                     const updateQuestion = (
                       qIdx: number,
                       patch: Partial<RelayQuizQuestion>
@@ -1908,26 +1918,44 @@ export function AdminClient() {
                               4-Round GDG Run Dev Relay Setup
                             </h3>
                             <p className="text-xs text-zinc-500">
-                              Pre-configured 4-round contest (Material Sketch → Gemini Forge → Cloud Run → GCP Gauntlet). Edit any details if needed.
+                              Pre-configured 4-round contest (Material Sketch → Gemini Forge → Cloud Run → GCP Gauntlet). The relay clock runs per round (20-20-10-10 by default) — not as one 60-minute block.
                             </p>
                           </div>
-                          <div className="flex items-center gap-2">
-                            <label className="text-xs font-medium text-zinc-600 dark:text-zinc-400">
-                              Timer (min)
-                            </label>
-                            <input
-                              type="number"
-                              min={5}
-                              max={240}
-                              value={relay.durationMinutes}
-                              onChange={(e) =>
-                                updateRelay({
-                                  ...relay,
-                                  durationMinutes: Number(e.target.value) || 40,
-                                })
-                              }
-                              className="w-20 rounded-xl border border-zinc-800/20 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2.5 py-1.5 text-xs"
-                            />
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-xs font-medium text-zinc-600 dark:text-zinc-400">
+                              Per-round timer (min)
+                            </span>
+                            {(
+                              [
+                                { key: "round1", label: "R1" },
+                                { key: "round2", label: "R2" },
+                                { key: "round3", label: "R3" },
+                                { key: "round4", label: "R4" },
+                              ] as const
+                            ).map(({ key, label }) => (
+                              <div key={key} className="flex items-center gap-1">
+                                <label className="text-[11px] text-zinc-500">{label}</label>
+                                <input
+                                  type="number"
+                                  min={1}
+                                  max={120}
+                                  aria-label={`${label} duration in minutes`}
+                                  value={relay[key].durationMinutes ?? 20}
+                                  onChange={(e) =>
+                                    updateRoundDuration(key, Math.max(1, Number(e.target.value) || 1))
+                                  }
+                                  className="w-14 rounded-lg border border-zinc-800/20 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2 py-1 text-xs font-mono"
+                                />
+                              </div>
+                            ))}
+                            <span className="text-[11px] font-medium text-zinc-500">
+                              Total{" "}
+                              {(relay.round1.durationMinutes ?? 20) +
+                                (relay.round2.durationMinutes ?? 20) +
+                                (relay.round3.durationMinutes ?? 10) +
+                                (relay.round4.durationMinutes ?? 10)}{" "}
+                              min
+                            </span>
                           </div>
                         </div>
 

@@ -1,6 +1,13 @@
 import { NextResponse } from "next/server";
 import { getAdminSession, isSameOriginRequest } from "@/lib/admin-auth";
+import { getPersistedRunDevEvent } from "@/lib/admin-store";
 import { getDb } from "@/lib/mongodb";
+import { DEFAULT_RELAY_CONFIG } from "@/lib/rundev-quiz";
+import {
+  computeRelayElapsedSeconds,
+  getRoundDeadlineMs,
+  getRoundDurations,
+} from "@/lib/rundev-timing";
 import { RunDevSession } from "@/lib/rundev-types";
 
 export async function GET(request: Request) {
@@ -21,15 +28,18 @@ export async function GET(request: Request) {
     .find({ eventId }, { projection: { _id: 0 } })
     .toArray();
 
-  const enriched = sessions.map((s) => {
-    const startMs = new Date(s.startedAt).getTime();
-    const endMs = s.finishedAt ? new Date(s.finishedAt).getTime() : Date.now();
-    const totalSeconds = Math.max(0, Math.round((endMs - startMs) / 1000) + (s.penaltySeconds || 0));
-    return {
-      ...s,
-      totalSeconds,
-    };
-  });
+  // Same per-round clock the student portal shows (20-20-10-10, capped per round).
+  const relayConfig = (await getPersistedRunDevEvent(eventId))?.relayConfig ?? DEFAULT_RELAY_CONFIG;
+  const durations = getRoundDurations(relayConfig);
+  const nowMs = Date.now();
+  const enriched = sessions.map((s) => ({
+    ...s,
+    totalSeconds: computeRelayElapsedSeconds(s, durations, nowMs),
+    roundMinutes: [...durations],
+    roundRemainingSeconds: Number.isFinite(getRoundDeadlineMs(s, s.currentRound, durations))
+      ? Math.max(0, Math.floor((getRoundDeadlineMs(s, s.currentRound, durations) - nowMs) / 1000))
+      : 0,
+  }));
 
   // Sort: finished teams first (lowest totalSeconds), then highest currentRound
   enriched.sort((a, b) => {

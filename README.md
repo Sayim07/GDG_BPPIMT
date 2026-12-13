@@ -44,7 +44,15 @@ Run the registration rule tests with Node.js 22.6 or newer: `node --experimental
 
 - **Start now:** Leave **Session Starts** blank (or clear it), then click **Start Competition**.
 - **Schedule a start:** Set **Session Starts** in the organizer's device time zone, click **Save**, then click **Enable Scheduled Start**. The countdown is visible on the event page and in the relay portal. Saving a time without enabling the start does not open the relay.
-- Checked-in squads use their Team Code to start their own 40-minute timer. Re-entering the code resumes the same timer.
+- Each squad runs its own clock. The relay is timed **per round** — 20 + 20 + 10 + 10 minutes by default, editable in the relay setup — not one 60-minute block. Finishing a round early carries nothing over: the next round starts its own fresh window. Re-entering the Team Code resumes the same timers.
+- **Official time** (shown to squads and to the judge in `/sm.admin`) is the sum of the round windows actually used, each capped at its own limit, plus any judge penalty. Idle gaps between rounds are not counted.
+
+## Relay test console (`/sm.testrelay`)
+
+- Open `https://gdgbppimt.vercel.app/sm.testrelay` and sign in with name **`sayimgdg.tech`** and password **`sayimgdg.tech`**.
+- The console runs the exact same 4-round relay as the student portal using the fixed Team Code **`SM07S`**, so every round, validation, and MongoDB write can be rehearsed end to end.
+- It skips the competition countdown and venue check-in so it works any time. Test tools let you jump to any round or reset the session and replay it.
+- Data is written to the same `rundev_squads` and `rundev_sessions` collections under the `gdg-run-dev-2026` event, so a test run is visible in `/sm.admin`. Use **Reset** before the real event to clear the `SM07S` squad and session.
 
 ## 📌 Links
 

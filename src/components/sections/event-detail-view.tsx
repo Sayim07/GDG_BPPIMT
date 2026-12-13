@@ -23,7 +23,6 @@ import { DIRECT_EVENT_RSVP_URL } from "@/data/all-events";
 import { AdminEvent } from "@/lib/admin-types";
 import { EventCardBanner } from "@/components/sections/events";
 import { RunDevCompetitionCard } from "@/components/sections/rundev-competition-card";
-import { StudentRsvpFlow } from "@/components/sections/student-rsvp-flow";
 import { GridBackground } from "@/components/ui/grid-background";
 import { PaperFoldCountdown } from "@/components/ui/paper-fold-countdown";
 import {
@@ -52,7 +51,6 @@ export function EventDetailView({ event, initialNow }: EventDetailViewProps) {
   const hasCertificate = Boolean(event.certificateAvailable);
 
   const [activeTab, setActiveTab] = useState<TabKey>("about");
-  const [showRsvpForm, setShowRsvpForm] = useState(false);
   const [countdownNow, setCountdownNow] = useState<number | null>(null);
 
   useEffect(() => {
@@ -111,11 +109,10 @@ export function EventDetailView({ event, initialNow }: EventDetailViewProps) {
             ? "Register now. Your squad and QR entry pass will be available once squads are published."
             : "Register on the GDG BPPIMT portal to get your QR entry pass.";
 
+  const GOOGLE_FORM_URL = "https://forms.gle/5aYqMj5J8J58n8ur5";
+
   const handleOpenRsvp = () => {
-    setShowRsvpForm(true);
-    setTimeout(() => {
-      document.getElementById("rsvp-form")?.scrollIntoView({ behavior: "smooth", block: "start" });
-    }, 60);
+    window.open(GOOGLE_FORM_URL, "_blank");
   };
 
   const tabs: { key: TabKey; label: string; icon: React.ElementType; available: boolean }[] = [
@@ -569,7 +566,7 @@ export function EventDetailView({ event, initialNow }: EventDetailViewProps) {
                   onClick={handleOpenRsvp}
                   className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-7 py-3.5 sm:px-8 sm:py-4 rounded-xl border-[2.5px] border-black bg-[#1967D2] hover:bg-[#1557b0] text-white font-mono font-black text-xs sm:text-sm uppercase tracking-wider shadow-[4px_4px_0px_0px_#000] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[2px_2px_0px_0px_#000] active:translate-x-[4px] active:translate-y-[4px] active:shadow-none transition-[transform,box-shadow,background-color] cursor-pointer"
                 >
-                  <span>{ticketPhase ? "Find My Ticket" : "Register / RSVP Now"}</span>
+                  <span>{ticketPhase ? "Find My Ticket" : "Register on Google Form"}</span>
                   <ArrowUpRight className="w-4 h-4" />
                 </button>
               )}
@@ -577,12 +574,6 @@ export function EventDetailView({ event, initialNow }: EventDetailViewProps) {
           </div>
         </div>
 
-        {/* Inline Student RSVP Form & QR Pass on Main Website */}
-        {!isPast && showRsvpForm && (
-          <div id="rsvp-form" className="pt-2">
-            <StudentRsvpFlow event={event} now={now} />
-          </div>
-        )}
       </div>
     </main>
   );

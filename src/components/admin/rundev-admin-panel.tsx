@@ -18,6 +18,8 @@ import { CustomSelect } from "@/components/ui/custom-select";
 
 interface EnrichedSession extends RunDevSession {
   totalSeconds: number;
+  roundMinutes?: number[];
+  roundRemainingSeconds?: number;
 }
 
 function formatDuration(sec: number): string {
@@ -306,9 +308,19 @@ export function RunDevAdminPanel({ events }: { events: AdminEvent[] }) {
                       Round {s.currentRound}/4
                     </span>
                     <span className="px-2 py-0.5 rounded bg-zinc-200/70 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 text-[11px] font-mono tabular-nums">
-                      {formatDuration(s.totalSeconds)}
+                      Official {formatDuration(s.totalSeconds)}
                       {s.penaltySeconds > 0 ? ` (+${s.penaltySeconds}s)` : ""}
                     </span>
+                    {!s.finishedAt && (
+                      <span className="px-2 py-0.5 rounded bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 text-[11px] font-mono tabular-nums">
+                        R{s.currentRound} left {formatDuration(s.roundRemainingSeconds ?? 0)}
+                      </span>
+                    )}
+                    {s.roundMinutes && (
+                      <span className="text-[11px] font-mono text-zinc-500">
+                        rounds {s.roundMinutes.join("-")} min
+                      </span>
+                    )}
                     {s.round4Score !== undefined && (
                       <span className="text-[11px] font-mono text-zinc-600 dark:text-zinc-400">
                         Quiz: {s.round4Score}/10
