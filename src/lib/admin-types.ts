@@ -137,9 +137,21 @@ export const DEFAULT_RSVP_FIELDS: RsvpField[] = [
   },
 ];
 
-export const GOOGLE_APPS_SCRIPT_TEMPLATE = `// GDG on Campus BPPIMT — Google Sheets Sync Script
-// Paste this into Extensions > Apps Script in your Google Sheet
-// Deploy as Web App -> Execute as: Me -> Who has access: Anyone
+export const GOOGLE_APPS_SCRIPT_TEMPLATE = `// GDG on Campus BPPIMT — Google Sheets Sync Script (v2)
+// Paste into Extensions > Apps Script (replace everything)
+// Deploy > Manage deployments > pencil (edit) > Version: "New version" > Deploy
+// Execute as: Me   |   Who has access: Anyone
+
+var SCRIPT_VERSION = "v2-2026-12-13";
+
+var RSVP_HEADERS = [
+  "Ticket ID", "Event ID", "Event Title", "Name", "Email",
+  "Responses JSON", "Attended", "Checked In At", "Checked In By", "Submitted At", "Is Test"
+];
+
+var EVENT_HEADERS = [
+  "Event ID", "Title", "Date", "Time", "Location", "Status", "Tag", "Updated At", "Event JSON"
+];
 
 function doPost(e) {
   try {
@@ -148,17 +160,52 @@ function doPost(e) {
     var action = data.action || "addRsvp";
 
     if (action === "addRsvp") {
-      var sheet = getOrCreateSheet(ss, "RSVPs", [
-        "Ticket ID", "Event ID", "Event Title", "Name", "Email",
-        "Responses JSON", "Attended", "Checked In At", "Checked In By", "Submitted At", "Is Test"
-      ]);
+      var sheet = getOrCreateSheet(ss, "RSVPs", RSVP_HEADERS);
       var r = data.rsvp;
       sheet.appendRow([
         r.ticketId, r.eventId, r.eventTitle, r.name, r.email,
         JSON.stringify(r.responses || {}), r.attended ? "YES" : "NO",
         r.checkedInAt || "", r.checkedInBy || "", r.submittedAt, r.isTest ? "TEST" : "LIVE"
       ]);
-      return jsonOut({ success: true });
+      return jsonOut({ success: true, version: SCRIPT_VERSION });
+    }
+
+    // Bulk import (used for GForm registrations)
+    if (action === "addRsvpsBulk") {
+      var rows = data.rsvps;
+      if (!rows || !rows.length) {
+        return jsonOut({ success: false, error: "rsvps array is empty" });
+      }
+      var sheet2 = getOrCreateSheet(ss, "RSVPs", RSVP_HEADERS);
+      if (data.replaceAll === true) {
+        var last = sheet2.getLastRow();
+        if (last > 1) sheet2.deleteRows(2, last - 1);
+      }
+      var values = [];
+      for (var i = 0; i < rows.length; i++) {
+        var x = rows[i];
+        values.push([
+          x.ticketId, x.eventId, x.eventTitle, x.name, x.email,
+          JSON.stringify(x.responses || {}), x.attended ? "YES" : "NO",
+          x.checkedInAt || "", x.checkedInBy || "", x.submittedAt,
+          x.isTest ? "TEST" : "LIVE"
+        ]);
+      }
+      sheet2.getRange(sheet2.getLastRow() + 1, 1, values.length, RSVP_HEADERS.length)
+            .setValues(values);
+      SpreadsheetApp.flush();
+      return jsonOut({ success: true, version: SCRIPT_VERSION, added: values.length });
+    }
+
+    // Clear all RSVP rows, keeping the header (fresh GForm import)
+    if (action === "clearRsvps") {
+      var cSheet = ss.getSheetByName("RSVPs");
+      if (!cSheet) return jsonOut({ success: true, version: SCRIPT_VERSION, removed: 0 });
+      var lastRow = cSheet.getLastRow();
+      var removed = lastRow > 1 ? lastRow - 1 : 0;
+      if (removed > 0) cSheet.deleteRows(2, removed);
+      SpreadsheetApp.flush();
+      return jsonOut({ success: true, version: SCRIPT_VERSION, removed: removed });
     }
 
     if (action === "markAttendance") {
@@ -170,7 +217,8 @@ function doPost(e) {
           rsvpSheet.getRange(i + 1, 7).setValue("YES");
           rsvpSheet.getRange(i + 1, 8).setValue(data.checkedInAt || new Date().toISOString());
           rsvpSheet.getRange(i + 1, 9).setValue(data.checkedInBy || "Admin");
-          return jsonOut({ success: true });
+          SpreadsheetApp.flush();
+          return jsonOut({ success: true, version: SCRIPT_VERSION });
         }
       }
       return jsonOut({ success: false, error: "Ticket not found" });
@@ -178,20 +226,19 @@ function doPost(e) {
 
     if (action === "deleteRsvp") {
       var delSheet = ss.getSheetByName("RSVPs");
-      if (!delSheet) return jsonOut({ success: true });
+      if (!delSheet) return jsonOut({ success: true, version: SCRIPT_VERSION });
       var delRows = delSheet.getDataRange().getValues();
       for (var j = delRows.length - 1; j >= 1; j--) {
         if (String(delRows[j][0]).trim() === String(data.ticketId).trim()) {
           delSheet.deleteRow(j + 1);
         }
       }
-      return jsonOut({ success: true });
+      SpreadsheetApp.flush();
+      return jsonOut({ success: true, version: SCRIPT_VERSION });
     }
 
     if (action === "saveEvent") {
-      var evSheet = getOrCreateSheet(ss, "Events", [
-        "Event ID", "Title", "Date", "Time", "Location", "Status", "Tag", "Updated At", "Event JSON"
-      ]);
+      var evSheet = getOrCreateSheet(ss, "Events", EVENT_HEADERS);
       var ev = data.event;
       var evJson = JSON.stringify(ev);
       var evRows = evSheet.getDataRange().getValues();
@@ -211,24 +258,26 @@ function doPost(e) {
       } else {
         evSheet.appendRow(rowValues);
       }
-      return jsonOut({ success: true });
+      SpreadsheetApp.flush();
+      return jsonOut({ success: true, version: SCRIPT_VERSION });
     }
 
     if (action === "deleteEvent") {
       var delEvSheet = ss.getSheetByName("Events");
-      if (!delEvSheet) return jsonOut({ success: true });
+      if (!delEvSheet) return jsonOut({ success: true, version: SCRIPT_VERSION });
       var delEvRows = delEvSheet.getDataRange().getValues();
       for (var m = delEvRows.length - 1; m >= 1; m--) {
         if (String(delEvRows[m][0]).trim() === String(data.eventId).trim()) {
           delEvSheet.deleteRow(m + 1);
         }
       }
-      return jsonOut({ success: true });
+      SpreadsheetApp.flush();
+      return jsonOut({ success: true, version: SCRIPT_VERSION });
     }
 
-    return jsonOut({ success: true });
+    return jsonOut({ success: false, error: "Unknown action: " + action, version: SCRIPT_VERSION });
   } catch (err) {
-    return jsonOut({ success: false, error: String(err) });
+    return jsonOut({ success: false, error: String(err), version: SCRIPT_VERSION });
   }
 }
 
@@ -237,9 +286,19 @@ function doGet(e) {
     var action = (e && e.parameter && e.parameter.action) ? String(e.parameter.action) : "";
     var ss = SpreadsheetApp.getActiveSpreadsheet();
 
+    if (action === "version" || action === "ping") {
+      var vSheet = ss.getSheetByName("RSVPs");
+      return jsonOut({
+        success: true,
+        version: SCRIPT_VERSION,
+        rsvpCount: vSheet ? Math.max(0, vSheet.getLastRow() - 1) : 0,
+        spreadsheetName: ss.getName()
+      });
+    }
+
     if (action === "getEvents") {
       var evSheet = ss.getSheetByName("Events");
-      if (!evSheet) return jsonOut({ success: true, events: [] });
+      if (!evSheet) return jsonOut({ success: true, events: [], version: SCRIPT_VERSION });
       var rows = evSheet.getDataRange().getValues();
       var events = [];
       for (var i = 1; i < rows.length; i++) {
@@ -250,12 +309,12 @@ function doGet(e) {
           } catch (parseErr) {}
         }
       }
-      return jsonOut({ success: true, events: events });
+      return jsonOut({ success: true, events: events, version: SCRIPT_VERSION });
     }
 
     if (action === "getRsvps") {
       var rsvpSheet = ss.getSheetByName("RSVPs");
-      if (!rsvpSheet) return jsonOut({ success: true, rsvps: [] });
+      if (!rsvpSheet) return jsonOut({ success: true, rsvps: [], version: SCRIPT_VERSION });
       var rRows = rsvpSheet.getDataRange().getValues();
       var rsvps = [];
       for (var j = 1; j < rRows.length; j++) {
@@ -277,12 +336,12 @@ function doGet(e) {
           isTest: String(r[10]).toUpperCase() === "TEST"
         });
       }
-      return jsonOut({ success: true, rsvps: rsvps });
+      return jsonOut({ success: true, rsvps: rsvps, version: SCRIPT_VERSION });
     }
 
-    return jsonOut({ ok: true, service: "GDG BPPIMT Sheet Sync" });
+    return jsonOut({ ok: true, service: "GDG BPPIMT Sheet Sync", version: SCRIPT_VERSION });
   } catch (err) {
-    return jsonOut({ success: false, error: String(err) });
+    return jsonOut({ success: false, error: String(err), version: SCRIPT_VERSION });
   }
 }
 
