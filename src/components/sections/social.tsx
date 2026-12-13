@@ -125,6 +125,21 @@ export function SocialSection() {
       badge: "Visuals & Reels",
       characterImage: "/images/characters/instagram.png",
       ctaText: "Follow Us"
+    },
+    {
+      name: "WhatsApp",
+      tagline: "Instant Alerts & Community Chat",
+      handle: "GDG BPPIMT Community",
+      description:
+        "Real-time event reminders, quick Q&A, workshop updates, and direct peer-to-peer developer discussions.",
+      href:
+        chapter.socials?.whatsapp ||
+        "https://chat.whatsapp.com/HmAdd9jIEA82TVbaYaROpg?s=cl&p=a&iam=2",
+      icon: MessageCircle,
+      accentColor: "#25D366",
+      badge: "Community",
+      characterImage: "/images/characters/whatsapp.png",
+      ctaText: "Join Group"
     }
   ];
 
