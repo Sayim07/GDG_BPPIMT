@@ -9,6 +9,7 @@ import {
   Github,
   Facebook,
   Instagram,
+  MessageCircle,
   ArrowUpRight,
   Check,
   Copy
@@ -134,7 +135,7 @@ export function SocialSection() {
         "Real-time event reminders, quick Q&A, workshop updates, and direct peer-to-peer developer discussions.",
       href:
         chapter.socials?.whatsapp ||
-        "https://chat.whatsapp.com/HmAdd9jIEA82TVbaYaROpg?s=cl&p=a&iam=2",
+        "https://chat.whatsapp.com/JddOCUOEB1h4sT2YfU6ez4",
       icon: MessageCircle,
       accentColor: "#25D366",
       badge: "Community",

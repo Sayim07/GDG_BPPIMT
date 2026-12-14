@@ -146,7 +146,7 @@ export function RelayPortal({
     setErrorMsg(null);
     const code = (fixedCode ?? teamCodeInput).trim().toUpperCase();
     if (!code) {
-      setErrorMsg("Enter your squad Team Code.");
+      setErrorMsg("Enter your Team Name.");
       return;
     }
 
@@ -281,12 +281,12 @@ export function RelayPortal({
         <div className={`${CARD} p-6 sm:p-8`}>
           <p className="text-xs font-mono text-text-tertiary">GDG Run Dev</p>
           <h1 className="mt-2 font-heading text-xl sm:text-2xl font-medium tracking-tight text-text-primary">
-            {isTest ? "Rehearse the full four-round relay" : "Enter your squad Team Code"}
+            {isTest ? "Rehearse the full four-round relay" : "Enter your Team Name"}
           </h1>
           <p className="mt-2 max-w-prose text-sm leading-relaxed text-text-secondary">
             {isTest
               ? "This runs the same rounds, checks and database writes as the student portal, using the fixed test code."
-              : "One laptop per squad signs in. An organizer must mark your squad present at the venue before the first round opens."}
+              : "One laptop per squad signs in with your registered Team Name. An organizer must mark your squad present at the venue before the first round opens."}
           </p>
 
           {isTest ? (
@@ -344,13 +344,13 @@ export function RelayPortal({
               <form onSubmit={handleStart} className="mt-4 flex flex-col gap-3 sm:flex-row">
                 <input
                   type="text"
-                  aria-label="Team Code"
+                  aria-label="Team Name"
                   value={teamCodeInput}
-                  onChange={(e) => setTeamCodeInput(e.target.value.toUpperCase())}
-                  placeholder="RUN-4A9B"
+                  onChange={(e) => setTeamCodeInput(e.target.value)}
+                  placeholder="Enter your Team Name"
                   autoComplete="off"
                   spellCheck={false}
-                  className={`${FIELD} font-mono uppercase tracking-wide sm:flex-1`}
+                  className={`${FIELD} font-semibold tracking-wide sm:flex-1`}
                 />
                 <button
                   type="submit"
@@ -379,7 +379,7 @@ export function RelayPortal({
               {session.teamName}
             </h2>
             <p className="mt-1 text-sm text-text-secondary">
-              Team Code <span className="font-mono text-text-primary">{session.teamCode}</span>
+              Team Name <span className="font-semibold text-text-primary">{session.teamName}</span>
               {isTest
                 ? " - saved to MongoDB like a real squad"
                 : " - your submissions are recorded for the judges"}
@@ -521,10 +521,8 @@ export function RelayPortal({
           <div className={`${CARD} p-5`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="min-w-0">
-                <p className="font-mono text-[11px] text-text-tertiary">{session.teamCode}</p>
-                {session.teamName !== session.teamCode && (
-                  <p className="mt-0.5 text-sm font-medium text-text-primary">{session.teamName}</p>
-                )}
+                <p className="font-mono text-[11px] text-text-tertiary">Team</p>
+                <p className="mt-0.5 text-sm font-medium text-text-primary">{session.teamName}</p>
                 {squad && squad.members.length > 0 && (
                   <p className="mt-1 text-xs text-text-secondary">
                     {squad.members.map((m) => m.name).join(", ")}

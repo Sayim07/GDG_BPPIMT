@@ -8,7 +8,6 @@ interface RunDevTicketCardProps {
   studentName: string;
   ticketId: string;
   teamName: string;
-  teamCode: string;
 }
 
 const QR_BOX = { x: 722, y: 2005, size: 310 };
@@ -18,9 +17,8 @@ export function RunDevTicketCard({
   studentName,
   ticketId,
   teamName,
-  teamCode,
 }: RunDevTicketCardProps) {
-  const teamLabel = `${teamName.toUpperCase()} | TEAM ID: ${teamCode}`;
+  const teamLabel = `TEAM: ${teamName.toUpperCase()}`;
   const ticketLabel = `TICKET ID: ${ticketId}`;
   const { cells, moduleSize } = useMemo(() => {
     const matrix = generateQrMatrix(ticketId);
@@ -78,7 +76,7 @@ export function RunDevTicketCard({
       const pngUrl = canvas.toDataURL("image/png");
       const a = document.createElement("a");
       a.href = pngUrl;
-      a.download = `GDG-RunDev-${teamCode}-${studentName.replace(/\s+/g, "_")}.png`;
+      a.download = `GDG-RunDev-${teamName.replace(/\s+/g, "_")}-${studentName.replace(/\s+/g, "_")}.png`;
       a.click();
     };
     baseImg.src = "/tickets/rundev-ticket-base.svg";

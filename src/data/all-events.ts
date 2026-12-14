@@ -67,7 +67,7 @@ export const ALL_EVENTS: DetailedEvent[] = [
       "• After registration, Phase B unlocks your squad, Team Code, and QR entry pass.",
       "• Every participant who completes the relay gets an official GDG Certificate of Participation.",
       "• Top performing squads will receive special accolades and rewards.",
-      "• Join the official WhatsApp group for updates and squad coordination: https://chat.whatsapp.com/JddOCUOEB1h4sT2YfU6ez4?s=cl&p=a&iam=2",
+      "• Join the official WhatsApp group for updates and squad coordination: https://chat.whatsapp.com/JddOCUOEB1h4sT2YfU6ez4",
       "No experience needed — just bring energy, a charged laptop, and the will to build!"
     ],
     highlights: [
@@ -75,7 +75,7 @@ export const ALL_EVENTS: DetailedEvent[] = [
       "60-minute live relay across Design, Vibecoding, Deployment & GCP Quiz",
       "Real-time leaderboard with automated URL & quiz verification",
       "Official GDG Certificate of Participation for every squad that completes the relay",
-      "​Accolades for winning teams"
+      "Accolades for winning teams"
     ],
     prerequisites: [
       "At least 1 member per squad brings a charged laptop (indicate during registration)",

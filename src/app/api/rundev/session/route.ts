@@ -1,5 +1,6 @@
 ﻿import { NextResponse } from "next/server";
 import {
+  normalizeTeamKey,
   readRelaySession,
   readRelayStatus,
   startRelaySession,
@@ -9,7 +10,7 @@ import {
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const eventId = searchParams.get("eventId")?.trim();
-  const teamCode = searchParams.get("teamCode")?.trim().toUpperCase();
+  const teamCode = normalizeTeamKey(searchParams.get("teamCode"));
 
   if (eventId && searchParams.get("status") === "1") {
     const result = await readRelayStatus(eventId);
@@ -40,7 +41,7 @@ export async function POST(request: Request) {
 
   const action = typeof body.action === "string" ? body.action.trim() : "";
   const eventId = typeof body.eventId === "string" ? body.eventId.trim() : "";
-  const teamCode = typeof body.teamCode === "string" ? body.teamCode.trim().toUpperCase() : "";
+  const teamCode = normalizeTeamKey(typeof body.teamCode === "string" ? body.teamCode : "");
 
   if (!eventId || !teamCode) {
     return NextResponse.json(

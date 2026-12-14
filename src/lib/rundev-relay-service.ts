@@ -37,6 +37,14 @@ export interface RelayRequestOptions {
 export const TEST_SQUAD_ID = "squad-sm07s";
 export const TEST_MEMBER_TICKET_PREFIX = "GDG-RSVP-SM07S";
 
+/**
+ * Team names are the login key. Normalise case and collapse extra spaces so a
+ * student typing "the  vibers" or "The Vibers" still finds their squad.
+ */
+export function normalizeTeamKey(raw: string | null | undefined): string {
+  return (raw ?? "").trim().replace(/\s+/g, " ").toUpperCase();
+}
+
 function getTimingView(session: RunDevSession, relayConfig: RelayConfig): RelayTimingView {
   const durations = getRoundDurations(relayConfig);
   return {
@@ -194,14 +202,14 @@ export async function startRelaySession(
   const sessionsCol = db.collection<RunDevSession>("rundev_sessions");
 
   let squad: RunDevSquad | null = await squadsCol.findOne(
-    { eventId, teamCode },
+    { eventId, $or: [{ teamCode }, { teamCode: teamCode.toUpperCase() }] },
     { projection: { _id: 0 } }
   );
   if (!squad && options.allowWithoutCheckIn) {
     squad = await ensureTestSquad(eventId, teamCode, options.fallbackTeamName || teamCode);
   }
   if (!squad) {
-    return { status: 404, body: { success: false, message: "Invalid Team Code for this event." } };
+    return { status: 404, body: { success: false, message: "No team found with that name. Check the exact team name you registered with." } };
   }
   if (!squad.attended && !options.allowWithoutCheckIn) {
     return {

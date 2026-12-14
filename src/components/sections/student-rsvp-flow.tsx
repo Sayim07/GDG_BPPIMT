@@ -617,8 +617,8 @@ export function StudentRsvpFlow({
                 <span className="text-xs font-bold text-zinc-900 dark:text-zinc-100">
                   {foundTicket.squad.teamName}
                 </span>
-                <span className="px-2 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 font-mono text-xs font-semibold">
-                  Team ID: {foundTicket.squad.teamCode}
+                <span className="px-2 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 text-xs font-semibold">
+                  {foundTicket.squad.members.length} members
                 </span>
               </div>
               <div className="flex flex-wrap gap-1.5">
@@ -636,7 +636,6 @@ export function StudentRsvpFlow({
                 studentName={foundTicket.member.name}
                 ticketId={foundTicket.member.ticketId}
                 teamName={foundTicket.squad.teamName}
-                teamCode={foundTicket.squad.teamCode}
               />
             </div>
           )}

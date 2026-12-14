@@ -137,21 +137,140 @@ export const DEFAULT_RSVP_FIELDS: RsvpField[] = [
   },
 ];
 
-export const GOOGLE_APPS_SCRIPT_TEMPLATE = `// GDG on Campus BPPIMT — Google Sheets Sync Script (v2)
+export const GOOGLE_APPS_SCRIPT_TEMPLATE = `
+// GDG on Campus BPPIMT — Google Sheets Sync Script (v3)
+// Flat columns for RSVPs (readable/filterable) + Responses JSON kept at the END as backup.
 // Paste into Extensions > Apps Script (replace everything)
 // Deploy > Manage deployments > pencil (edit) > Version: "New version" > Deploy
 // Execute as: Me   |   Who has access: Anyone
 
-var SCRIPT_VERSION = "v2-2026-12-13";
+var SCRIPT_VERSION = "v3-2026-12-15";
 
+// Flat, human-readable layout. Keep this order — headers are the contract.
 var RSVP_HEADERS = [
-  "Ticket ID", "Event ID", "Event Title", "Name", "Email",
-  "Responses JSON", "Attended", "Checked In At", "Checked In By", "Submitted At", "Is Test"
+  "Ticket ID",
+  "Event ID",
+  "Event Title",
+  "Name",
+  "Email",
+  "Phone",
+  "Department",
+  "Year",
+  "Roll No",
+  "Team Name",
+  "Team Lead",
+  "Laptop Bringer",
+  "Attended",
+  "Checked In At",
+  "Checked In By",
+  "Submitted At",
+  "Is Test",
+  "Responses JSON"
 ];
 
 var EVENT_HEADERS = [
   "Event ID", "Title", "Date", "Time", "Location", "Status", "Tag", "Updated At", "Event JSON"
 ];
+
+/** Build one flat sheet row from an RSVP object. */
+function rsvpToRow(r) {
+  var resp = r.responses || {};
+  var pick = function (v) {
+    if (v === true) return "Yes";
+    if (v === false) return "No";
+    return v === undefined || v === null ? "" : String(v);
+  };
+  return [
+    r.ticketId || "",
+    r.eventId || "",
+    r.eventTitle || "",
+    r.name || "",
+    r.email || "",
+    pick(resp.phone),
+    pick(resp.department),
+    pick(resp.year),
+    pick(resp.roll_no),
+    pick(resp.team_name),
+    pick(resp.team_lead),
+    pick(resp.laptop_bringer),
+    r.attended ? "YES" : "NO",
+    r.checkedInAt || "",
+    r.checkedInBy || "",
+    r.submittedAt || "",
+    r.isTest ? "TEST" : "LIVE",
+    JSON.stringify(resp)
+  ];
+}
+
+/** Build an RSVP object back from a flat sheet row (for getRsvps). */
+function rowToRsvp(row, idx) {
+  var col = function (name) {
+    var i = idx[name];
+    return i === undefined ? "" : row[i];
+  };
+  var resp = {};
+  try {
+    var raw = col("Responses JSON");
+    resp = raw ? JSON.parse(String(raw)) : {};
+  } catch (e) {
+    resp = {};
+  }
+  // Flat columns win over the JSON backup so edits made in the sheet are respected.
+  var setIf = function (key, headerName) {
+    var v = col(headerName);
+    if (v !== "" && v !== undefined && v !== null) resp[key] = String(v);
+  };
+  setIf("phone", "Phone");
+  setIf("department", "Department");
+  setIf("year", "Year");
+  setIf("roll_no", "Roll No");
+  setIf("team_name", "Team Name");
+  setIf("team_lead", "Team Lead");
+  setIf("laptop_bringer", "Laptop Bringer");
+
+  return {
+    ticketId: String(col("Ticket ID")),
+    eventId: String(col("Event ID")),
+    eventTitle: String(col("Event Title")),
+    name: String(col("Name")),
+    email: String(col("Email")),
+    responses: resp,
+    attended: String(col("Attended")).toUpperCase() === "YES",
+    checkedInAt: col("Checked In At") ? String(col("Checked In At")) : undefined,
+    checkedInBy: col("Checked In By") ? String(col("Checked In By")) : undefined,
+    submittedAt: String(col("Submitted At")),
+    isTest: String(col("Is Test")).toUpperCase() === "TEST"
+  };
+}
+
+/** Map header name -> column index for the given sheet. */
+function headerIndex(sheet) {
+  var lastCol = sheet.getLastColumn();
+  if (lastCol < 1) return {};
+  var headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
+  var idx = {};
+  for (var i = 0; i < headers.length; i++) {
+    var h = String(headers[i]).trim();
+    if (h) idx[h] = i;
+  }
+  return idx;
+}
+
+/** Make sure the RSVPs sheet exists with the exact v3 headers. */
+function ensureRsvpSheet(ss, forceHeaders) {
+  var sheet = ss.getSheetByName("RSVPs");
+  if (!sheet) {
+    sheet = ss.insertSheet("RSVPs");
+    sheet.getRange(1, 1, 1, RSVP_HEADERS.length).setValues([RSVP_HEADERS]);
+    sheet.setFrozenRows(1);
+    return sheet;
+  }
+  if (forceHeaders) {
+    sheet.getRange(1, 1, 1, RSVP_HEADERS.length).setValues([RSVP_HEADERS]);
+    sheet.setFrozenRows(1);
+  }
+  return sheet;
+}
 
 function doPost(e) {
   try {
@@ -159,84 +278,121 @@ function doPost(e) {
     var ss = SpreadsheetApp.getActiveSpreadsheet();
     var action = data.action || "addRsvp";
 
+    // ---------- ADD ONE RSVP ----------
     if (action === "addRsvp") {
-      var sheet = getOrCreateSheet(ss, "RSVPs", RSVP_HEADERS);
-      var r = data.rsvp;
-      sheet.appendRow([
-        r.ticketId, r.eventId, r.eventTitle, r.name, r.email,
-        JSON.stringify(r.responses || {}), r.attended ? "YES" : "NO",
-        r.checkedInAt || "", r.checkedInBy || "", r.submittedAt, r.isTest ? "TEST" : "LIVE"
-      ]);
+      var sheet = ensureRsvpSheet(ss, false);
+      sheet.appendRow(rsvpToRow(data.rsvp || {}));
+      SpreadsheetApp.flush();
       return jsonOut({ success: true, version: SCRIPT_VERSION });
     }
 
-    // Bulk import (used for GForm registrations)
+    // ---------- ADD MANY RSVPS (GForm / bulk import) ----------
     if (action === "addRsvpsBulk") {
       var rows = data.rsvps;
       if (!rows || !rows.length) {
-        return jsonOut({ success: false, error: "rsvps array is empty" });
+        return jsonOut({ success: false, error: "rsvps array is empty", version: SCRIPT_VERSION });
       }
-      var sheet2 = getOrCreateSheet(ss, "RSVPs", RSVP_HEADERS);
+      var sheet2 = ensureRsvpSheet(ss, true);
       if (data.replaceAll === true) {
         var last = sheet2.getLastRow();
         if (last > 1) sheet2.deleteRows(2, last - 1);
       }
-      var values = [];
-      for (var i = 0; i < rows.length; i++) {
-        var x = rows[i];
-        values.push([
-          x.ticketId, x.eventId, x.eventTitle, x.name, x.email,
-          JSON.stringify(x.responses || {}), x.attended ? "YES" : "NO",
-          x.checkedInAt || "", x.checkedInBy || "", x.submittedAt,
-          x.isTest ? "TEST" : "LIVE"
-        ]);
-      }
+      var values = rows.map(rsvpToRow);
       sheet2.getRange(sheet2.getLastRow() + 1, 1, values.length, RSVP_HEADERS.length)
             .setValues(values);
       SpreadsheetApp.flush();
       return jsonOut({ success: true, version: SCRIPT_VERSION, added: values.length });
     }
 
-    // Clear all RSVP rows, keeping the header (fresh GForm import)
-    if (action === "clearRsvps") {
-      var cSheet = ss.getSheetByName("RSVPs");
-      if (!cSheet) return jsonOut({ success: true, version: SCRIPT_VERSION, removed: 0 });
-      var lastRow = cSheet.getLastRow();
-      var removed = lastRow > 1 ? lastRow - 1 : 0;
-      if (removed > 0) cSheet.deleteRows(2, removed);
+    // ---------- REWRITE EXISTING ROWS INTO THE FLAT LAYOUT ----------
+    if (action === "rewriteRsvps") {
+      var src = ss.getSheetByName("RSVPs");
+      if (!src) return jsonOut({ success: true, version: SCRIPT_VERSION, rewritten: 0 });
+
+      var idx = headerIndex(src);
+      var lastRow = src.getLastRow();
+      var records = [];
+      if (lastRow > 1) {
+        var dataRows = src.getRange(2, 1, lastRow - 1, src.getLastColumn()).getValues();
+        for (var i = 0; i < dataRows.length; i++) {
+          var r = dataRows[i];
+          var isEmpty = true;
+          for (var j = 0; j < r.length; j++) {
+            if (String(r[j]).trim() !== "") { isEmpty = false; break; }
+          }
+          if (isEmpty) continue;
+          records.push(rowToRsvp(r, idx));
+        }
+      }
+
+      // Rebuild the sheet from scratch in the new layout — zero data loss
+      // (every field either lands in its own column or stays in Responses JSON).
+      var rebuilt = ss.insertSheet("RSVPs_v3_" + new Date().getTime());
+      rebuilt.getRange(1, 1, 1, RSVP_HEADERS.length).setValues([RSVP_HEADERS]);
+      rebuilt.setFrozenRows(1);
+      if (records.length) {
+        rebuilt.getRange(2, 1, records.length, RSVP_HEADERS.length)
+               .setValues(records.map(rsvpToRow));
+      }
+      var oldName = src.getName();
+      src.setName(oldName + "_old_" + new Date().getTime());
+      rebuilt.setName("RSVPs");
       SpreadsheetApp.flush();
-      return jsonOut({ success: true, version: SCRIPT_VERSION, removed: removed });
+      return jsonOut({
+        success: true,
+        version: SCRIPT_VERSION,
+        rewritten: records.length,
+        backupSheet: oldName + "_old"
+      });
     }
 
+    // ---------- MARK ATTENDANCE (header-name based, order-proof) ----------
     if (action === "markAttendance") {
-      var rsvpSheet = ss.getSheetByName("RSVPs");
-      if (!rsvpSheet) return jsonOut({ success: false, error: "RSVPs sheet not found" });
-      var rows = rsvpSheet.getDataRange().getValues();
-      for (var i = 1; i < rows.length; i++) {
-        if (String(rows[i][0]).trim() === String(data.ticketId).trim()) {
-          rsvpSheet.getRange(i + 1, 7).setValue("YES");
-          rsvpSheet.getRange(i + 1, 8).setValue(data.checkedInAt || new Date().toISOString());
-          rsvpSheet.getRange(i + 1, 9).setValue(data.checkedInBy || "Admin");
+      var atSheet = ss.getSheetByName("RSVPs");
+      if (!atSheet) return jsonOut({ success: false, error: "RSVPs sheet not found", version: SCRIPT_VERSION });
+      var atIdx = headerIndex(atSheet);
+      var atRows = atSheet.getDataRange().getValues();
+      for (var a = 1; a < atRows.length; a++) {
+        if (String(atRows[a][atIdx["Ticket ID"]]).trim() === String(data.ticketId).trim()) {
+          atSheet.getRange(a + 1, atIdx["Attended"] + 1).setValue("YES");
+          atSheet.getRange(a + 1, atIdx["Checked In At"] + 1)
+                  .setValue(data.checkedInAt || new Date().toISOString());
+          atSheet.getRange(a + 1, atIdx["Checked In By"] + 1)
+                  .setValue(data.checkedInBy || "Admin");
           SpreadsheetApp.flush();
           return jsonOut({ success: true, version: SCRIPT_VERSION });
         }
       }
-      return jsonOut({ success: false, error: "Ticket not found" });
+      return jsonOut({ success: false, error: "Ticket not found", version: SCRIPT_VERSION });
     }
 
+    // ---------- DELETE ONE RSVP ----------
     if (action === "deleteRsvp") {
       var delSheet = ss.getSheetByName("RSVPs");
       if (!delSheet) return jsonOut({ success: true, version: SCRIPT_VERSION });
+      var delIdx = headerIndex(delSheet);
       var delRows = delSheet.getDataRange().getValues();
-      for (var j = delRows.length - 1; j >= 1; j--) {
-        if (String(delRows[j][0]).trim() === String(data.ticketId).trim()) {
-          delSheet.deleteRow(j + 1);
+      for (var d = delRows.length - 1; d >= 1; d--) {
+        if (String(delRows[d][delIdx["Ticket ID"]]).trim() === String(data.ticketId).trim()) {
+          delSheet.deleteRow(d + 1);
         }
       }
       SpreadsheetApp.flush();
       return jsonOut({ success: true, version: SCRIPT_VERSION });
     }
 
+    // ---------- CLEAR ALL RSVPS (keep header) ----------
+    if (action === "clearRsvps") {
+      var cSheet = ss.getSheetByName("RSVPs");
+      if (!cSheet) return jsonOut({ success: true, version: SCRIPT_VERSION, removed: 0 });
+      var cLast = cSheet.getLastRow();
+      var removed = cLast > 1 ? cLast - 1 : 0;
+      if (removed > 0) cSheet.deleteRows(2, removed);
+      SpreadsheetApp.flush();
+      return jsonOut({ success: true, version: SCRIPT_VERSION, removed: removed });
+    }
+
+    // ---------- SAVE EVENT ----------
     if (action === "saveEvent") {
       var evSheet = getOrCreateSheet(ss, "Events", EVENT_HEADERS);
       var ev = data.event;
@@ -262,6 +418,7 @@ function doPost(e) {
       return jsonOut({ success: true, version: SCRIPT_VERSION });
     }
 
+    // ---------- DELETE EVENT ----------
     if (action === "deleteEvent") {
       var delEvSheet = ss.getSheetByName("Events");
       if (!delEvSheet) return jsonOut({ success: true, version: SCRIPT_VERSION });
@@ -286,16 +443,19 @@ function doGet(e) {
     var action = (e && e.parameter && e.parameter.action) ? String(e.parameter.action) : "";
     var ss = SpreadsheetApp.getActiveSpreadsheet();
 
+    // ---------- VERSION / HEALTH ----------
     if (action === "version" || action === "ping") {
       var vSheet = ss.getSheetByName("RSVPs");
       return jsonOut({
         success: true,
         version: SCRIPT_VERSION,
         rsvpCount: vSheet ? Math.max(0, vSheet.getLastRow() - 1) : 0,
+        columns: vSheet ? vSheet.getLastColumn() : 0,
         spreadsheetName: ss.getName()
       });
     }
 
+    // ---------- GET EVENTS ----------
     if (action === "getEvents") {
       var evSheet = ss.getSheetByName("Events");
       if (!evSheet) return jsonOut({ success: true, events: [], version: SCRIPT_VERSION });
@@ -304,39 +464,25 @@ function doGet(e) {
       for (var i = 1; i < rows.length; i++) {
         var rawJson = rows[i][8];
         if (rawJson) {
-          try {
-            events.push(JSON.parse(String(rawJson)));
-          } catch (parseErr) {}
+          try { events.push(JSON.parse(String(rawJson))); } catch (pe) {}
         }
       }
       return jsonOut({ success: true, events: events, version: SCRIPT_VERSION });
     }
 
+    // ---------- GET RSVPS ----------
     if (action === "getRsvps") {
       var rsvpSheet = ss.getSheetByName("RSVPs");
       if (!rsvpSheet) return jsonOut({ success: true, rsvps: [], version: SCRIPT_VERSION });
+      var idx = headerIndex(rsvpSheet);
       var rRows = rsvpSheet.getDataRange().getValues();
-      var rsvps = [];
+      var list = [];
       for (var j = 1; j < rRows.length; j++) {
         var r = rRows[j];
-        if (!r[0]) continue;
-        var parsedResp = {};
-        try { parsedResp = JSON.parse(String(r[5] || "{}")); } catch (e2) {}
-        rsvps.push({
-          ticketId: String(r[0]),
-          eventId: String(r[1]),
-          eventTitle: String(r[2]),
-          name: String(r[3]),
-          email: String(r[4]),
-          responses: parsedResp,
-          attended: String(r[6]).toUpperCase() === "YES",
-          checkedInAt: r[7] ? String(r[7]) : undefined,
-          checkedInBy: r[8] ? String(r[8]) : undefined,
-          submittedAt: String(r[9] || ""),
-          isTest: String(r[10]).toUpperCase() === "TEST"
-        });
+        if (!r[idx["Ticket ID"]]) continue;
+        list.push(rowToRsvp(r, idx));
       }
-      return jsonOut({ success: true, rsvps: rsvps, version: SCRIPT_VERSION });
+      return jsonOut({ success: true, rsvps: list, version: SCRIPT_VERSION });
     }
 
     return jsonOut({ ok: true, service: "GDG BPPIMT Sheet Sync", version: SCRIPT_VERSION });
@@ -359,4 +505,5 @@ function jsonOut(obj) {
   return ContentService
     .createTextOutput(JSON.stringify(obj))
     .setMimeType(ContentService.MimeType.JSON);
-}`;
+}
+`;
