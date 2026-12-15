@@ -5,7 +5,21 @@ import {
   readRelayStatus,
   startRelaySession,
   submitRelayRound,
+  type RelayServiceResult,
 } from "@/lib/rundev-relay-service";
+
+/** Never let an unexpected failure surface as a raw 500 to a student. */
+async function safeRun(
+  handler: () => Promise<RelayServiceResult>,
+  friendlyMessage: string
+): Promise<RelayServiceResult> {
+  try {
+    return await handler();
+  } catch (error) {
+    console.error("[api/rundev/session] unexpected failure:", error);
+    return { status: 503, body: { success: false, message: friendlyMessage } };
+  }
+}
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -13,7 +27,10 @@ export async function GET(request: Request) {
   const teamCode = normalizeTeamKey(searchParams.get("teamCode"));
 
   if (eventId && searchParams.get("status") === "1") {
-    const result = await readRelayStatus(eventId);
+    const result = await safeRun(
+      () => readRelayStatus(eventId),
+      "We could not check the relay status right now. Please wait a moment and refresh the page."
+    );
     return NextResponse.json(result.body, {
       status: result.status,
       headers: { "Cache-Control": "no-store" },
@@ -22,12 +39,18 @@ export async function GET(request: Request) {
 
   if (!eventId || !teamCode) {
     return NextResponse.json(
-      { success: false, message: "eventId and teamCode are required." },
+      {
+        success: false,
+        message: "Please enter your team name to continue.",
+      },
       { status: 400 }
     );
   }
 
-  const result = await readRelaySession(eventId, teamCode);
+  const result = await safeRun(
+    () => readRelaySession(eventId, teamCode),
+    "We could not load your relay right now. Please refresh the page and try again."
+  );
   return NextResponse.json(result.body, { status: result.status });
 }
 
@@ -36,7 +59,10 @@ export async function POST(request: Request) {
   try {
     body = (await request.json()) as Record<string, unknown>;
   } catch {
-    return NextResponse.json({ success: false, message: "Invalid JSON" }, { status: 400 });
+    return NextResponse.json(
+      { success: false, message: "Something went wrong with that request. Please try again." },
+      { status: 400 }
+    );
   }
 
   const action = typeof body.action === "string" ? body.action.trim() : "";
@@ -45,20 +71,32 @@ export async function POST(request: Request) {
 
   if (!eventId || !teamCode) {
     return NextResponse.json(
-      { success: false, message: "eventId and teamCode are required." },
+      {
+        success: false,
+        message: "Please enter your team name to continue.",
+      },
       { status: 400 }
     );
   }
 
   if (action === "start") {
-    const result = await startRelaySession(eventId, teamCode);
+    const result = await safeRun(
+      () => startRelaySession(eventId, teamCode),
+      "We could not start your relay right now. Please wait a moment and try again."
+    );
     return NextResponse.json(result.body, { status: result.status });
   }
 
   if (action === "submitRound") {
-    const result = await submitRelayRound(eventId, teamCode, Number(body.round), body);
+    const result = await safeRun(
+      () => submitRelayRound(eventId, teamCode, Number(body.round), body),
+      "We could not save your answer right now. Your work is safe — please try submitting again in a moment."
+    );
     return NextResponse.json(result.body, { status: result.status });
   }
 
-  return NextResponse.json({ success: false, message: "Unsupported action" }, { status: 400 });
+  return NextResponse.json(
+    { success: false, message: "That action is not available right now." },
+    { status: 400 }
+  );
 }
