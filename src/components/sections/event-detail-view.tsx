@@ -26,6 +26,7 @@ import { RunDevCompetitionCard } from "@/components/sections/rundev-competition-
 import { StudentRsvpFlow } from "@/components/sections/student-rsvp-flow";
 import { GridBackground } from "@/components/ui/grid-background";
 import { PaperFoldCountdown } from "@/components/ui/paper-fold-countdown";
+import { EventDayBanner } from "@/components/ui/event-day-banner";
 import {
   formatRegistrationTime,
   getEventRegistrationState,
@@ -82,6 +83,16 @@ export function EventDetailView({ event, initialNow }: EventDetailViewProps) {
   const registration = getEventRegistrationState(event, now);
   const eventCountdown =
     countdownNow !== null ? getEventStartCountdown(event, now) : null;
+  // The hype banner is for event day only — not the days after.
+  const eventDayMs = (() => {
+    const raw = (event.date || "").trim();
+    if (!raw) return Number.NaN;
+    return Date.parse(/^\d{4}-\d{2}-\d{2}$/.test(raw) ? `${raw}T00:00:00+05:30` : raw);
+  })();
+  const isEventDay =
+    Number.isFinite(eventDayMs) &&
+    now >= eventDayMs &&
+    now < eventDayMs + 24 * 60 * 60 * 1000;
   const opensAt = registration.status === "scheduled"
     ? formatRegistrationTime(registration.countdown.targetIso)
     : null;
@@ -298,6 +309,8 @@ export function EventDetailView({ event, initialNow }: EventDetailViewProps) {
             subtitle={event.displayDate || event.date}
             accentColor="blue"
           />
+        ) : eventCountdown?.status === "today" && isEventDay ? (
+          <EventDayBanner eventId={event.id} />
         ) : null}
 
         {/* Interactive Tabbed Navigation Controls */}
