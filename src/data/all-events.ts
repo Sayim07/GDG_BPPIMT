@@ -60,9 +60,9 @@ export const ALL_EVENTS: DetailedEvent[] = [
       "Event day (Dec 16, 2026): 2:00 – 3:30 PM (IST) at C Block Seminar Hall.",
       "• 2:00 – 2:30 PM: Normal session — squads arrive, venue QR check-in, and get settled.",
       "• 2:30 – 3:30 PM: Competition clock starts — 60 minutes, 4 rounds back-to-back:",
-      "  Round 1: Material Sketch — 20 mins — Sketch your app idea on Figma or Excalidraw.",
+      "  Round 1: Material Sketch — 20 mins — Sketch your app idea in any design tool (Figma, Canva, Adobe XD, Penpot, Miro...).",
       "  Round 2: Gemini Forge — 20 mins — Build a working prototype with AI.",
-      "  Round 3: Cloud Run — 10 mins — Deploy your project live on the internet with HTTPS.",
+      "  Round 3: Cloud Run — 10 mins — Deploy your project live on the internet with HTTPS (any host).",
       "  Round 4: GCP Gauntlet — 10 mins — Crack 10 technical questions. Need 8/10 to pass.",
       "• After registration, Phase B unlocks your squad, Team Code, and QR entry pass.",
       "• Every participant who completes the relay gets an official GDG Certificate of Participation.",
@@ -79,7 +79,7 @@ export const ALL_EVENTS: DetailedEvent[] = [
     ],
     prerequisites: [
       "At least 1 member per squad brings a charged laptop (indicate during registration)",
-      "Active Google, Figma, and Vercel/GitHub accounts recommended",
+      "Active Google, design-tool (Figma/Canva/Adobe), and hosting (Vercel/Netlify/GitHub) accounts recommended",
       "Venue QR check-in is mandatory before starting the relay clock"
     ],
     date: "2026-12-16",

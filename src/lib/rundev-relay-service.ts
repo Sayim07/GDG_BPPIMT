@@ -59,12 +59,21 @@ function getTimingView(session: RunDevSession, relayConfig: RelayConfig): RelayT
   };
 }
 
+/**
+ * Round 1 (design) accepts any valid design-tool link — Figma, Canva, Adobe XD,
+ * Photoshop-in-the-cloud (e.g. Creative Cloud links), Penpot, Sketch, Miro,
+ * Framer, Whimsical, Lucid, Google Slides/Drive mockups, etc. We only require
+ * a well-formed http(s) URL on a real-looking host so a stray "abc" fails.
+ */
 function isValidDesignUrl(raw: string): boolean {
   try {
     const u = new URL(raw.trim());
     if (u.protocol !== "https:" && u.protocol !== "http:") return false;
     const host = u.hostname.toLowerCase();
-    return host.includes("figma.com") || host.includes("excalidraw.com");
+    // Must look like a real domain (has a dot, no spaces, not a bare intranet name)
+    if (!host.includes(".") || /\s/.test(host)) return false;
+    if (host === "localhost") return false;
+    return true;
   } catch {
     return false;
   }
@@ -366,7 +375,8 @@ export async function submitRelayRound(
         status: 400,
         body: {
           success: false,
-          message: "Please enter a valid Figma (figma.com) or Excalidraw (excalidraw.com) link.",
+          message:
+            "That does not look like a valid design link. Use the share link from your design tool (Figma, Canva, Adobe XD, Penpot, Miro, Sketch, Photoshop cloud link, etc.) — it should start with https://.",
         },
       };
     }
@@ -424,7 +434,7 @@ export async function submitRelayRound(
         body: {
           success: false,
           message:
-            "Live URL must start with https:// and return a live 2xx/3xx response. Please verify your deployment.",
+            "We could not open that link. Make sure your site is live, starts with https:// and loads in a browser (Vercel, Netlify, Cloudflare Pages, Firebase Hosting, GitHub Pages, Render, Cloud Run — all fine). If it just went live, wait a few seconds and try again.",
         },
       };
     }

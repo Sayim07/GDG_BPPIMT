@@ -139,8 +139,8 @@ export const DEFAULT_RELAY_CONFIG: RelayConfig = {
   durationMinutes: 60,
   round1: {
     title: "Material Sketch (UI/UX Wireframe)",
-    brief: "Design your 2-screen clickable wireframe in Figma or Excalidraw and paste the link to unlock Round 2.",
-    hint: "Must be a valid figma.com or excalidraw.com link.",
+    brief: "Design your 2-screen wireframe in any tool (Figma, Canva, Adobe XD, Penpot, Miro, Photoshop cloud link...) and paste the share link to unlock Round 2.",
+    hint: "Any valid https:// design-tool link is accepted.",
     durationMinutes: 20,
   },
   round2: {
@@ -151,8 +151,8 @@ export const DEFAULT_RELAY_CONFIG: RelayConfig = {
   },
   round3: {
     title: "Cloud Run (Deploy & Ship)",
-    brief: "Deploy your prototype live (Vercel, Firebase Hosting, or Cloud Run) and submit the live HTTPS URL.",
-    hint: "System automatically verifies HTTP 2xx/3xx reachability.",
+    brief: "Deploy your prototype live (Vercel, Netlify, Cloudflare Pages, Firebase Hosting, GitHub Pages, Cloud Run...) and submit the live HTTPS URL.",
+    hint: "System automatically verifies HTTP 2xx/3xx reachability on any host.",
     durationMinutes: 10,
   },
   round4: {

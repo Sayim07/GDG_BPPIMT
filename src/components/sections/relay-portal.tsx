@@ -567,15 +567,16 @@ export function RelayPortal({
                     Material sketch
                   </h2>
                   <p className="mt-1 text-sm leading-relaxed text-text-secondary">
-                    Design the two screens for your idea in Figma or Excalidraw, then submit the link.
-                    A valid link unlocks round 2.
+                    Design the two screens for your idea in any tool you like — Figma, Canva,
+                    Adobe XD, Penpot, Miro, Photoshop cloud link, whatever your team prefers —
+                    then submit the share link. A valid link unlocks round 2.
                   </p>
                 </div>
                 <input
                   type="url"
                   value={round1Url}
                   onChange={(e) => setRound1Url(e.target.value)}
-                  placeholder="https://figma.com/file/..."
+                  placeholder="https://figma.com/... or https://canva.com/..."
                   className={FIELD}
                 />
                 <button
@@ -636,14 +637,15 @@ export function RelayPortal({
                   </h2>
                   <p className="mt-1 text-sm leading-relaxed text-text-secondary">
                     Deploy the prototype to a live HTTPS URL. We check that it responds before
-                    unlocking the final quiz.
+                    unlocking the final quiz. Vercel, Netlify, Cloudflare Pages, Firebase Hosting,
+                    GitHub Pages, Render, Cloud Run — any host works.
                   </p>
                 </div>
                 <input
                   type="url"
                   value={round3LiveUrl}
                   onChange={(e) => setRound3LiveUrl(e.target.value)}
-                  placeholder="https://your-app.vercel.app"
+                  placeholder="https://your-app.vercel.app or https://your-app.netlify.app"
                   className={FIELD}
                 />
                 <button
