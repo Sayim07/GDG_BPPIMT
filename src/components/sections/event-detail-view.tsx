@@ -23,6 +23,7 @@ import { DIRECT_EVENT_RSVP_URL } from "@/data/all-events";
 import { AdminEvent } from "@/lib/admin-types";
 import { EventCardBanner } from "@/components/sections/events";
 import { RunDevCompetitionCard } from "@/components/sections/rundev-competition-card";
+import { StudentRsvpFlow } from "@/components/sections/student-rsvp-flow";
 import { GridBackground } from "@/components/ui/grid-background";
 import { PaperFoldCountdown } from "@/components/ui/paper-fold-countdown";
 import {
@@ -51,6 +52,7 @@ export function EventDetailView({ event, initialNow }: EventDetailViewProps) {
   const hasCertificate = Boolean(event.certificateAvailable);
 
   const [activeTab, setActiveTab] = useState<TabKey>("about");
+  const [showRsvpForm, setShowRsvpForm] = useState(false);
   const [countdownNow, setCountdownNow] = useState<number | null>(null);
 
   useEffect(() => {
@@ -111,7 +113,15 @@ export function EventDetailView({ event, initialNow }: EventDetailViewProps) {
 
   const GOOGLE_FORM_URL = "https://forms.gle/5aYqMj5J8J58n8ur5";
 
+  // Registration (new signup) → Google Form. Ticket lookup → inline portal (StudentRsvpFlow).
   const handleOpenRsvp = () => {
+    if (ticketPhase) {
+      setShowRsvpForm(true);
+      setTimeout(() => {
+        document.getElementById("rsvp-form")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 60);
+      return;
+    }
     window.open(GOOGLE_FORM_URL, "_blank");
   };
 
@@ -574,6 +584,12 @@ export function EventDetailView({ event, initialNow }: EventDetailViewProps) {
           </div>
         </div>
 
+        {/* Ticket lookup portal — name/email se squad + QR pass */}
+        {!isPast && showRsvpForm && (
+          <div id="rsvp-form" className="pt-2">
+            <StudentRsvpFlow event={event} now={now} />
+          </div>
+        )}
       </div>
     </main>
   );
