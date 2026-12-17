@@ -95,7 +95,7 @@ export const ALL_EVENTS: DetailedEvent[] = [
     registrationType: "Free registration",
     bannerStyle: "techsprint",
     rsvpClosed: false,
-    certificateAvailable: false,
+    certificateAvailable: true,
     hiddenOnSite: true,
     displayCap: 100,
     hardCap: 120,

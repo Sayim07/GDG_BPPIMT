@@ -17,6 +17,8 @@ export interface AttendeeRecord {
   eventName?: string;
   eventDate?: string;
   issuedAt?: string;
+  teamName?: string;
+  certType?: string;
 }
 
 function normalizeText(str: string): string {
@@ -174,6 +176,7 @@ export async function POST(request: Request) {
 
     const normalizedQuery = normalizeText(rawQuery);
     let mongoCerts: AttendeeRecord[] = [];
+    let mongoRsvpCerts: AttendeeRecord[] = [];
     if (process.env.MONGODB_URI) {
       try {
         const db = await getDb();
@@ -181,11 +184,40 @@ export async function POST(request: Request) {
           .collection<AttendeeRecord>("certificates")
           .find({}, { projection: { _id: 0 } })
           .toArray();
+        const rsvpDocs = await db
+          .collection<{
+            ticketId: string;
+            eventId: string;
+            eventTitle: string;
+            name: string;
+            email: string;
+            attended: boolean;
+            responses?: Record<string, string | boolean>;
+          }>("rsvps")
+          .find({ attended: true }, { projection: { _id: 0 } })
+          .toArray();
+        mongoRsvpCerts = rsvpDocs.map((r) => ({
+          id: r.ticketId,
+          name: r.name,
+          email: r.email,
+          dept: typeof r.responses?.department === "string" ? r.responses.department : "",
+          year: typeof r.responses?.year === "string" ? r.responses.year : "",
+          teamName: typeof r.responses?.team_name === "string" ? r.responses.team_name : "",
+          certType:
+            typeof r.responses?.certificate_type === "string"
+              ? r.responses.certificate_type
+              : "Participation",
+          eventId: r.eventId,
+          eventName: r.eventTitle,
+          eventDate: r.eventId === "gdg-run-dev-2026" ? "December 15, 2026" : "",
+          issuedAt: r.eventId === "gdg-run-dev-2026" ? "December 17, 2026" : "",
+          attended: r.attended,
+        }));
       } catch {
         // Fallback to static attendeesData if MongoDB is unavailable
       }
     }
-    const records = [...mongoCerts, ...(attendeesData as AttendeeRecord[])];
+    const records = [...mongoCerts, ...mongoRsvpCerts, ...(attendeesData as AttendeeRecord[])];
 
     // If no records in database
     if (!records || records.length === 0) {
@@ -295,6 +327,8 @@ export async function POST(request: Request) {
         email: safeEmail,
         dept: match.dept || "",
         year: match.year || "",
+        teamName: match.teamName || "",
+        certType: match.teamName === "RUNDEV001" && match.certType === "Winners" ? "Winners" : "Participation",
         eventName:
           match.eventName || "GDG On Campus BPPIMT — Featured Event & Workshop",
         eventDate: match.eventDate || "November 25, 2026",

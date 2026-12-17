@@ -48,7 +48,27 @@ function detectGenderVibe(fullName: string): "slay" | "bulkup" {
   return "bulkup";
 }
 
-function getSlayCaption(name: string, certId: string) {
+function getSlayCaption(cert: CertificateData) {
+  if (cert.eventId === "gdg-run-dev-2026") {
+    const team = cert.teamName ? `Team ${cert.teamName}` : "my squad";
+    if (cert.certType === "Winners") {
+      return `Certified WINNER at GDG Run Dev! 🏆💅✨
+
+We did it! Competed in the 60-minute 4-Round Technical Relay with ${team} at GDG on Campus BPPIMT and took home the Winner title! 👑🚀
+
+Big shoutout to @GDG on Campus BPPIMT for organizing such an intense, high-energy build challenge! 💻🌸
+
+#GDGBPPIMT #GDGRunDev #GoogleDeveloperGroups #BPPIMT #HackathonWinner #SlayMode`;
+    }
+    return `Certified & slayed the 4-Round Technical Relay at GDG Run Dev! 💅✨
+
+Just competed in GDG Run Dev with ${team} at GDG on Campus BPPIMT and earned my Certificate of Participation! 🌸🚀
+
+Big shoutout to @GDG on Campus BPPIMT for 60 minutes of pure design, coding, deployment, and tech hustle! 💖💻
+
+#GDGBPPIMT #GDGRunDev #GoogleDeveloperGroups #BPPIMT #SlayMode #StudentDeveloper`;
+  }
+
   return `Certified and slaying as usual! 💅✨
 
 Just wrapped up the workshop with GDG on Campus BPPIMT and secured my Certificate of Participation! 👑🌸
@@ -58,7 +78,27 @@ Big shoutout to the @GDG on Campus BPPIMT team for such a fun, high-energy sessi
 #GDGBPPIMT #GoogleDeveloperGroups #BPPIMT #SlayMode #StudentDeveloper #TechVibes`;
 }
 
-function getBulkupCaption(name: string, certId: string) {
+function getBulkupCaption(cert: CertificateData) {
+  if (cert.eventId === "gdg-run-dev-2026") {
+    const team = cert.teamName ? `Team ${cert.teamName}` : "my squad";
+    if (cert.certType === "Winners") {
+      return `60 minutes, 4 rounds, 1st place! 🏆🗿🔥
+
+Officially crowned WINNER of GDG Run Dev with ${team} at GDG on Campus BPPIMT! From wireframe to live deployment and the final quiz — we cooked! 🚀💪
+
+Huge thanks to @GDG on Campus BPPIMT for hosting an unforgettable technical relay! 💻✨
+
+#GDGBPPIMT #GDGRunDev #GoogleDeveloperGroups #BPPIMT #HackathonWinner #TechFlex`;
+    }
+    return `60 minutes, 4 rounds, zero chill! 🗿🔥
+
+Competed in GDG Run Dev (4-Round Technical Relay) with ${team} at GDG on Campus BPPIMT and unlocked my Certificate of Participation! 🚀💪
+
+Big shoutout to @GDG on Campus BPPIMT for the crazy build sprint. Flex toh banta hai! 💻✨
+
+#GDGBPPIMT #GDGRunDev #GoogleDeveloperGroups #BPPIMT #StudentDeveloper #TechFlex`;
+  }
+
   return `Weekend pe so nahi rahe the, kuch cook kiya hai! 🗿🔥
 
 Officially got my Certificate of Participation from GDG on Campus BPPIMT for the workshop! 🚀💪
@@ -73,6 +113,9 @@ interface CertificateData {
   eventId?: string;
   name: string;
   email: string;
+  dept?: string;
+  teamName?: string;
+  certType?: string;
   eventName: string;
   eventDate: string;
   issuedDate: string;
@@ -112,38 +155,94 @@ export function CertificateClient() {
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    const width = 2246;
-    const height = 1588;
+    const isRunDev = cert.eventId === "gdg-run-dev-2026";
+    const isRunDevWinner = isRunDev && cert.certType === "Winners";
+
+    const width = isRunDev ? 2010 : 2246;
+    const height = isRunDev ? 1422 : 1588;
     canvas.width = width;
     canvas.height = height;
 
     const img = new Image();
     img.crossOrigin = "anonymous";
-    img.src = "/images/certificate-template.png";
+    img.src = isRunDevWinner
+      ? "/images/rundev-winner-certificate.svg?v=2"
+      : isRunDev
+      ? "/images/rundev-participation-certificate.svg?v=2"
+      : "/images/certificate-template.png";
 
     const render = () => {
       ctx.clearRect(0, 0, width, height);
       ctx.drawImage(img, 0, 0, width, height);
 
-      // Recipient Name (Center, bold, elegant)
+      if (isRunDev) {
+        // Coordinates scaled 3x from 670x474 SVG viewBox -> 2010x1422 canvas
+        const nameX = isRunDevWinner ? 1228 : 1247;
+        const nameY = isRunDevWinner ? 672 : 666;
+        const deptX = isRunDevWinner ? 461 : 511.5;
+        const deptY = isRunDevWinner ? 753 : 747;
+        const teamX = isRunDevWinner ? 1402 : 1431.75;
+        const teamY = isRunDevWinner ? 753 : 747;
+
+        const scriptFont = (size: number) =>
+          `italic 600 ${size}px "Segoe Script", "Lucida Handwriting", "Brush Script MT", Georgia, cursive`;
+
+        // Single Participant / Winner Name
+        const displayName = cert.name;
+        let fontSize = 54;
+        ctx.font = scriptFont(fontSize);
+        while (ctx.measureText(displayName).width > 1080 && fontSize > 28) {
+          fontSize -= 2;
+          ctx.font = scriptFont(fontSize);
+        }
+        ctx.fillStyle = "#10316F";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(displayName, nameX, nameY);
+
+        // Department
+        if (cert.dept) {
+          ctx.font = scriptFont(32);
+          ctx.fillText(cert.dept, deptX, deptY);
+        }
+
+        // Team Name
+        if (cert.teamName) {
+          let teamFont = 34;
+          ctx.font = scriptFont(teamFont);
+          while (ctx.measureText(cert.teamName).width > 340 && teamFont > 20) {
+            teamFont -= 2;
+            ctx.font = scriptFont(teamFont);
+          }
+          ctx.fillText(cert.teamName, teamX, teamY);
+        }
+
+        // Subtle Certificate ID at bottom-left
+        ctx.save();
+        ctx.font = '500 18px "Product Sans", system-ui, sans-serif';
+        ctx.fillStyle = "rgba(100, 116, 139, 0.78)";
+        ctx.textAlign = "left";
+        ctx.textBaseline = "top";
+        ctx.fillText(`CERTIFICATE ID: ${cert.certId}`, 92, 1356);
+        ctx.restore();
+        return;
+      }
+
+      // Default event certificate template rendering
       const displayName = cert.name;
       let fontSize = 72;
       ctx.font = `bold ${fontSize}px "Product Sans", "Google Sans", system-ui, -apple-system, sans-serif`;
 
-      // Auto-scale font size if name is long
       while (ctx.measureText(displayName).width > 1250 && fontSize > 36) {
         fontSize -= 2;
         ctx.font = `bold ${fontSize}px "Product Sans", "Google Sans", system-ui, -apple-system, sans-serif`;
       }
 
-      ctx.fillStyle = "#1E293B"; // Dark slate navy
+      ctx.fillStyle = "#1E293B";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      // x = 1123 is center, y = 705 is the middle between "This is to certify that" bottom and the blue line at y=790
       ctx.fillText(displayName, 1123, 705);
 
-      // Certificate ID positioned subtly under GDG ON CAMPUS · BPPIMT in bottom-left corner
-      // Faded grey color with lower opacity matching user specification
       ctx.save();
       ctx.font = '500 15px "Product Sans", "Google Sans", system-ui, -apple-system, sans-serif';
       ctx.fillStyle = "rgba(148, 163, 184, 0.72)";
@@ -299,10 +398,11 @@ export function CertificateClient() {
   };
 
   const handleCopyCaption = () => {
-    const caption =
-      vibeMode === "slay"
-        ? getSlayCaption(certificate?.name || "", certificate?.certId || "")
-        : getBulkupCaption(certificate?.name || "", certificate?.certId || "");
+    const caption = certificate
+      ? vibeMode === "slay"
+        ? getSlayCaption(certificate)
+        : getBulkupCaption(certificate)
+      : "";
 
     if (typeof navigator !== "undefined" && navigator.clipboard) {
       navigator.clipboard.writeText(caption);
@@ -316,10 +416,11 @@ export function CertificateClient() {
     handleDownloadPng();
 
     // 2. Automatically copy the tailored caption to clipboard!
-    const caption =
-      vibeMode === "slay"
-        ? getSlayCaption(certificate?.name || "", certificate?.certId || "")
-        : getBulkupCaption(certificate?.name || "", certificate?.certId || "");
+    const caption = certificate
+      ? vibeMode === "slay"
+        ? getSlayCaption(certificate)
+        : getBulkupCaption(certificate)
+      : "";
 
     if (typeof navigator !== "undefined" && navigator.clipboard) {
       navigator.clipboard.writeText(caption);
@@ -628,7 +729,26 @@ export function CertificateClient() {
             {/* Top Bar: Retro Sticker Pills & Vibe Switcher */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2">
-                {vibeMode === "slay" ? (
+                {certificate.eventId === "gdg-run-dev-2026" ? (
+                  <>
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-mono font-black uppercase bg-[#FFE600] text-black border-2 border-black shadow-[2px_2px_0px_0px_#000]">
+                      <Sparkles className="w-3.5 h-3.5 text-black" />
+                      <span>
+                        {certificate.certType === "Winners"
+                          ? "🏆 RUN DEV WINNER"
+                          : "🚀 RUN DEV FINISHER"}
+                      </span>
+                    </span>
+                    {certificate.teamName && (
+                      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-mono font-black uppercase bg-[#34A853] text-white border-2 border-black shadow-[2px_2px_0px_0px_#000]">
+                        <span>TEAM {certificate.teamName}</span>
+                      </span>
+                    )}
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-mono font-black uppercase bg-[#4285F4] text-white border-2 border-black shadow-[2px_2px_0px_0px_#000]">
+                      <span>4-ROUND RELAY</span>
+                    </span>
+                  </>
+                ) : vibeMode === "slay" ? (
                   <>
                     <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-mono font-black uppercase bg-[#FF69B4] text-white border-2 border-black shadow-[2px_2px_0px_0px_#000]">
                       <Sparkles className="w-3.5 h-3.5 text-white" />
@@ -687,12 +807,20 @@ export function CertificateClient() {
             {/* Main Punchy Retro Heading & Subtext */}
             <div className="space-y-2">
               <h3 className="font-heading text-2xl sm:text-3xl font-black text-black dark:text-white tracking-tight leading-tight">
-                {vibeMode === "slay"
+                {certificate.eventId === "gdg-run-dev-2026" && certificate.certType === "Winners"
+                  ? vibeMode === "slay"
+                    ? "Winner Era! LinkedIn pe flex toh banta hai, Queen! 🏆💅"
+                    : "Champion! LinkedIn pe flex toh banta hai, Bhai! 🏆🔥"
+                  : vibeMode === "slay"
                   ? "LinkedIn pe flex toh banta hai, Queen! 💅✨"
                   : "LinkedIn pe flex toh banta hai, Bhai! 🗿🔥"}
               </h3>
               <p className="text-sm sm:text-base text-zinc-800 dark:text-zinc-200 font-medium leading-relaxed max-w-2xl">
-                {vibeMode === "slay"
+                {certificate.eventId === "gdg-run-dev-2026"
+                  ? certificate.certType === "Winners"
+                    ? `Team ${certificate.teamName || "RUNDEV001"} ke saath GDG Run Dev jeet ke Winner Certificate lia hai — ab ise Downloads folder me chupa ke mat rakho, LinkedIn pe dalo! 🏆🚀`
+                    : `Team ${certificate.teamName || "squad"} ke saath GDG Run Dev 4-Round Relay compete karke certificate lia hai — ab ise LinkedIn pe dalo aur squad ko tag karo! 💻🚀`
+                  : vibeMode === "slay"
                   ? "Itni mehnat se workshop attend karke certificate lia hai, ab ise Downloads folder me chupa ke mat rakho. LinkedIn pe dalo aur full slay karo! 💖🌸"
                   : "Itni mehnat se workshop attend karke certificate lia hai, ab ise Downloads folder me sadne mat do. LinkedIn pe dalo warna log sochenge weekend pe bas so rahe the! 😂💪"}
               </p>
